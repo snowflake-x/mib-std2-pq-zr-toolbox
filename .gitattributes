@@ -1,2 +1,3 @@
 * text=auto eol=lf
 **/onlineservices/1/default/hashes.txt -text whitespace=cr-at-eol
+**/esd/mibstd2-main.esd -text whitespace=cr-at-eol

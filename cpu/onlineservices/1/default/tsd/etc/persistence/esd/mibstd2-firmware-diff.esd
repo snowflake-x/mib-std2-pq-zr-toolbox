@@ -1,0 +1,26 @@
+# Tools -> Firmware_compare
+screen Firmware_compare Tools
+
+keyValue
+    value   String sys 0x00000000 0
+    label   "Read-only file comparison. No install or restart."
+    poll    0
+
+keyValue
+    value   String sys 0x00000000 0
+    label   "Extract the matching update to /stock on the Toolbox SD."
+    poll    0
+
+keyValue
+    value   String sys 0x00000000 0
+    label   "Keep metainfo2.txt and cpu/ together under /stock."
+    poll    0
+
+script
+    value   sys 1 0x0100 "/tsd/etc/persistence/esd/scripts/firmware_diff.sh"
+    label   "Compare drivers and JARs"
+
+keyValue
+    value   String sys 0x00000000 0
+    label   "Reports are saved under /dump/firmware-diff on the SD."
+    poll    0

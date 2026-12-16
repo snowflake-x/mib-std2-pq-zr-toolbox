@@ -102,6 +102,11 @@ def sync_menu(script, payload):
         name = ESD / "scripts" / f"{action}_offroad.sh"
         files[name] = (ROOT / CPU / name).read_bytes()
     (ROOT / "custom/java/PQOffroad.jar.gz").write_bytes(payload)
+    sync_files(files)
+
+
+def sync_files(files):
+    """Keep both GEM payloads and their CRLF manifests in sync."""
     for base in (ROOT / CPU, ROOT / "toolbox/gem" / CPU):
         manifest = base / "hashes.txt"
         text = manifest.read_text()

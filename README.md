@@ -102,6 +102,10 @@ mibstd2_toolbox
 +   +---Uninstall Toolbox                        # Completely uninstalls Toolbox
 ```
 
+## Compare installed drivers and JARs with stock firmware
+
+Extract the matching official update into `/stock` on the Toolbox SD. Open `Tools → Firmware_compare → Compare drivers and JARs`. The tool reads CPU module archives and writes reports to `/dump/firmware-diff/`. It runs separately from the HMI and needs no reboot. See the [SD layout, standalone option and scope](tools/firmware-diff/README.md). Tested offline with the CN PQ P0478T package.
+
 ## PQ offroad logger for CN P0478T
 
 The [PQ offroad logger](tools/offroad/README.md) is available under `Customization → HMI patches`. Enable it while parked, reboot with the SD card inserted, then disable it to restore the HMI launcher. This experimental feature has only been tested offline. See the [Chinese release notes](tools/offroad/RELEASE.md) for the full SD package and the separate standalone option in the logger instructions.

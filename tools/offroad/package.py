@@ -16,7 +16,8 @@ ESD = "tsd/etc/persistence/esd/"
 FILE = re.compile(r'FileName = "/([^"]+)"\s+FileSize = "(\d+)"\s+Checksum = "([0-9a-f]{40})"')
 CONTENTS = ("cpu", "custom", "toolbox", "metainfo2.txt", "install.sh", "LICENSE", "README.md",
             "backup/Backups will be placed here", "dump/Dumps will be placed here",
-            "tools/offroad/README.md", "tools/offroad/PQ-Offroad-P0478T.zip")
+            "tools/offroad/README.md", "tools/offroad/PQ-Offroad-P0478T.zip",
+            "tools/firmware-diff/README.md", "tools/offroad/VERSION")
 
 
 def require(condition, msg):
@@ -25,7 +26,17 @@ def require(condition, msg):
 
 
 def check(files):
+    tag = files["tools/offroad/VERSION"].decode("ascii").strip()
+    for name in files:
+        parts = name.lower().split("/")
+        require(not {"firmware", "stock"}.intersection(parts) and
+                not parts[-1].endswith((".tar.gz", ".7z", "-sd.zip")),
+                f"Unexpected firmware payload in Toolbox: {name}")
     for root in (DIRECTORY, "toolbox/gem/" + DIRECTORY):
+        main = files[root + ESD + "mibstd2-main.esd"].decode("ascii")
+        require(f'Toolbox {tag}"' in main and
+                re.findall(r"^# Version:\s*(\S+)", main, re.M) == [tag[1:]],
+                f"Toolbox menu or system info version differs from {tag} in {root}")
         manifest = files[root + "hashes.txt"].decode("ascii")
         listed = FILE.findall(manifest)
         paths = {root + item[0] for item in listed}
@@ -35,12 +46,20 @@ def check(files):
             content = files[root + path]
             require(len(content) == int(size) and sha1(content).hexdigest() == digest, root + path)
         print(f"Verified {len(paths)} entries in {root}hashes.txt")
-        menu = files[root + ESD + "mibstd2-hmipatches.esd"].decode()
-        for script in re.findall(r'"/tsd/etc/persistence/esd/scripts/([^"]+)"', menu):
-            require(root + ESD + "scripts/" + script in files, script)
+        for screen in ("mibstd2-hmipatches.esd", "mibstd2-firmware-diff.esd"):
+            menu = files[root + ESD + screen].decode()
+            for script in re.findall(r'"/tsd/etc/persistence/esd/scripts/([^"]+)"', menu):
+                require(root + ESD + "scripts/" + script in files, script)
         for name in ("mibstd2-hmipatches.esd", "scripts/activate_offroad.sh",
+                     "mibstd2-firmware-diff.esd", "scripts/firmware_diff.sh",
                      "scripts/deactivate_offroad.sh", "scripts/util_offroad.sh"):
             require(files[root + ESD + name] == files[DIRECTORY + ESD + name], name)
+
+    with ZipFile(BytesIO(files["toolbox/utils/FirmwareDiff.jar"])) as jar:
+        require(jar.testzip() is None, "Corrupt firmware comparison JAR")
+        require("pq/diff/FirmwareDiff.class" in jar.namelist(), "Missing comparison tool")
+        for name in jar.namelist():
+            require(name.startswith("pq/diff/") and jar.read(name)[:8] == bytes.fromhex("cafebabe0000002f"), name)
 
     payload = files["custom/java/PQOffroad.jar.gz"]
     with ZipFile(BytesIO(gzip.decompress(payload))) as jar:

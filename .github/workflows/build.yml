@@ -29,11 +29,14 @@ jobs:
           sudo apt-get install -y ksh
       - name: Compile and test the logger without firmware
         run: python3 -B tools/offroad/build.py --ci
+      - name: Verify the read-only firmware comparison and build standalone SD add-on
+        run: python3 -B tools/firmware-diff/build_diff.py --ci --output dist
       - name: Check manifests and build the SD card ZIP
         run: |
           cmp tools/offroad/toolbox.sh cpu/onlineservices/1/default/tsd/etc/persistence/esd/scripts/util_offroad.sh
           python3 tools/offroad/package.py dist
           cd dist
+          sha256sum PQ-Firmware-Diff.zip > PQ-Firmware-Diff.zip.sha256
           sha256sum --check *.sha256
       - id: version
         name: Validate release version
@@ -76,7 +79,8 @@ jobs:
             echo "Release already exists. Keeping published assets unchanged."
             exit 0
           fi
-          sha256sum --check MIBSTD2_Toolbox-PQ-P0478T.zip.sha256
+          sha256sum --check MIBSTD2_Toolbox-PQ-P0478T.zip.sha256 PQ-Firmware-Diff.zip.sha256
           gh release create "$TAG" --target "$GITHUB_SHA" --prerelease \
-            --title "MIB STD2 Toolbox $TAG · PQ P0478T 越野数据记录器" \
-            --notes-file RELEASE.md MIBSTD2_Toolbox-PQ-P0478T.zip MIBSTD2_Toolbox-PQ-P0478T.zip.sha256
+            --title "MIB STD2 Toolbox $TAG · PQ P0478T 固件比对工具" \
+            --notes-file RELEASE.md MIBSTD2_Toolbox-PQ-P0478T.zip MIBSTD2_Toolbox-PQ-P0478T.zip.sha256 \
+            PQ-Firmware-Diff.zip PQ-Firmware-Diff.zip.sha256

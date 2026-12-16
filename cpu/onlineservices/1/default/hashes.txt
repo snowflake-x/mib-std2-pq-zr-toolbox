@@ -51,8 +51,8 @@ FileSize = "2511"
 Checksum = "03700d8f9e467eb36cebe0c99a1917a88b22deef"
 
 FileName = "/tsd/etc/persistence/esd/mibstd2-main.esd"
-FileSize = "968"
-Checksum = "24f309a13a2f117d9ea4c94e9e0513e57913c25f"
+FileSize = "982"
+Checksum = "fb94e29516d31840c7001cc1da7cc043e60f3cd1"
 
 FileName = "/tsd/etc/persistence/esd/mibstd2-mibinfo.esd"
 FileSize = "3607"
@@ -605,3 +605,11 @@ Checksum = "7e23bbf4495ef574d9e6946632008960133eef6a"
 FileName = "/tsd/etc/persistence/esd/scripts/deactivate_offroad.sh"
 FileSize = "72"
 Checksum = "a78c595d917128e8af08851d7c0edd19096c8eed"
+
+FileName = "/tsd/etc/persistence/esd/scripts/firmware_diff.sh"
+FileSize = "2167"
+Checksum = "41a416f8c028019d21e6c447cdc0e58fad7250cf"
+
+FileName = "/tsd/etc/persistence/esd/mibstd2-firmware-diff.esd"
+FileSize = "691"
+Checksum = "3ea2a95def1a5d93a3fcefb1710bfd3122841a7a"
