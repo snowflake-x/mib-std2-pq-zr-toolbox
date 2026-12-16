@@ -11,3 +11,6 @@
 /custom/greenmenu/scripts/aatokombi_*.sh
 toolbox/gem/cpu/onlineservices/1/default/hashes_calc.py
 cpu/onlineservices/1/default/hashes_calc.py
+
+# Android bug reports
+/bugreport-*
