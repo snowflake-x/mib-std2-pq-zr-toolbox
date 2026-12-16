@@ -67,3 +67,21 @@ script
 script
 	value 	sys 1 0x0100 "/tsd/etc/persistence/esd/scripts/deactivate_qichargeicon.sh"
 	label 	"Disable QiChargeIcon"
+
+keyValue
+    value   String sys 0x00000000 0
+    label   "Offroad Logger - CN PQ P0478T only. Experimental, no vehicle test."
+    poll    0
+
+keyValue
+    value   String sys 0x00000000 0
+    label   "Changes HMI startup. Park, enable, reboot with SD. Disable to restore."
+    poll    0
+
+script
+    value   sys 1 0x0100 "/tsd/etc/persistence/esd/scripts/activate_offroad.sh"
+    label   "Enable Offroad Logger"
+
+script
+    value   sys 1 0x0100 "/tsd/etc/persistence/esd/scripts/deactivate_offroad.sh"
+    label   "Disable Offroad Logger"

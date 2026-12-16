@@ -1,0 +1,82 @@
+name: Build Toolbox SD package
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: zulu
+          java-version: '21'
+      - name: Install KornShell for the simulated head unit
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ksh
+      - name: Compile and test the logger without firmware
+        run: python3 -B tools/offroad/build.py --ci
+      - name: Check manifests and build the SD card ZIP
+        run: |
+          cmp tools/offroad/toolbox.sh cpu/onlineservices/1/default/tsd/etc/persistence/esd/scripts/util_offroad.sh
+          python3 tools/offroad/package.py dist
+          cd dist
+          sha256sum --check *.sha256
+      - id: version
+        name: Validate release version
+        run: |
+          tag=$(cat tools/offroad/VERSION)
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$ ]]
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            [[ "$GITHUB_REF_NAME" == "$tag" ]]
+          fi
+          echo "version=$tag" >> "$GITHUB_OUTPUT"
+          cp tools/offroad/RELEASE.md dist/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Toolbox-PQ-P0478T-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    needs: build
+    if: >-
+      github.repository == 'snowflake-x/mib-std2-pq-zr-toolbox' &&
+      (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v'))
+    concurrency: offroad-release-${{ needs.build.outputs.version }}
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: Toolbox-PQ-P0478T-${{ github.sha }}
+      - name: Publish a new prerelease once per version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.build.outputs.version }}
+        run: |
+          if gh release view "$TAG" --json url; then
+            echo "Release already exists. Keeping published assets unchanged."
+            exit 0
+          fi
+          sha256sum --check MIBSTD2_Toolbox-PQ-P0478T.zip.sha256
+          gh release create "$TAG" --target "$GITHUB_SHA" --prerelease \
+            --title "MIB STD2 Toolbox $TAG · PQ P0478T 越野数据记录器" \
+            --notes-file RELEASE.md MIBSTD2_Toolbox-PQ-P0478T.zip MIBSTD2_Toolbox-PQ-P0478T.zip.sha256

@@ -102,6 +102,12 @@ mibstd2_toolbox
 +   +---Uninstall Toolbox                        # Completely uninstalls Toolbox
 ```
 
+## PQ offroad logger for CN P0478T
+
+The [PQ offroad logger](tools/offroad/README.md) is available under `Customization → HMI patches`. Enable it while parked, reboot with the SD card inserted, then disable it to restore the HMI launcher. This experimental feature has only been tested offline. See the [Chinese release notes](tools/offroad/RELEASE.md) for the full SD package and the separate standalone option in the logger instructions.
+
+GitHub Actions tests and packages every push. On this fork, a new version in `tools/offroad/VERSION` on master or a matching version tag publishes a prerelease. See the [workflow](.github/workflows/build.yml).
+
 ## How to use Python3 scripts from the Tools folder
 
 ### extract-mcf.py (by jille)
