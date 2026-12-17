@@ -59,8 +59,8 @@ FileSize = "5898"
 Checksum = "f6e18fd2fe3ea773e5deadce2f8c145915c43dca"
 
 FileName = "/tsd/etc/persistence/esd/mibstd2-hmipatches.esd"
-FileSize = "2511"
-Checksum = "03700d8f9e467eb36cebe0c99a1917a88b22deef"
+FileSize = "2500"
+Checksum = "97c3c19f2a34777dc8a514e0f7576a11260c1be3"
 
 FileName = "/tsd/etc/persistence/esd/mibstd2-main.esd"
 FileSize = "982"
@@ -607,8 +607,8 @@ FileSize = "6340"
 Checksum = "e0372aaca93622d12e93b64c31e598564911074d"
 
 FileName = "/tsd/etc/persistence/esd/scripts/util_offroad.sh"
-FileSize = "9840"
-Checksum = "00602f0d45cb686e62317938ba3b83db4b3c78c7"
+FileSize = "11454"
+Checksum = "3d57ee77637d1d7a339a4d0395796d74218648f8"
 
 FileName = "/tsd/etc/persistence/esd/scripts/activate_offroad.sh"
 FileSize = "71"

@@ -70,7 +70,7 @@ script
 
 keyValue
     value   String sys 0x00000000 0
-    label   "Offroad Logger - CN PQ P0478T only. Experimental, no vehicle test."
+    label   "Offroad Logger - CN PQ P0478T, PQ/ZR HMI. Experimental."
     poll    0
 
 keyValue

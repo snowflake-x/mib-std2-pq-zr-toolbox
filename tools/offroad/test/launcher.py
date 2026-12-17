@@ -12,7 +12,8 @@ def test_launcher(tmp, hmi, script, payload, esd):
     (sd / "PQOffroad.jar.gz").write_bytes(payload)
     launcher = root / "hmi/runHMI.sh"
     config = root / "hmi/HMI/config/bundles.properties"
-    info = root / "etc/swdownload/modules/hmipq.info"
+    module, = (hmi.parents[1] / "etc/swdownload/modules").glob("hmi*.info")
+    info = root / "etc/swdownload/modules" / module.name
     train = root / "var/persistence/.persistence.vault"
     for f in (launcher, config, info, train):
         f.parent.mkdir(parents=True, exist_ok=True)
@@ -21,7 +22,7 @@ def test_launcher(tmp, hmi, script, payload, esd):
     launcher.write_text(original)
     launcher.chmod(0o755)
     config.write_bytes(stock)
-    info.write_bytes((hmi.parents[1] / "etc/swdownload/modules/hmipq.info").read_bytes())
+    info.write_bytes(module.read_bytes())
     local = root / "hmi/.pq-offroad"
     log = tmp / "mount.log"
     # No real mounts, sync calls, device paths, or invocation of the shipping J9.
@@ -46,8 +47,8 @@ def test_launcher(tmp, hmi, script, payload, esd):
         generated = launcher.read_text()
         lines = re.findall(r"(?ms)^# PQ-OFFROAD BEGIN\n(.*?)^# PQ-OFFROAD END\n", generated)
         assert len(lines) == 3
-        stock_line = next(line for line in original.splitlines() if line.startswith('VMOPTIONS="') and
-                          "-Dbundles.properties=" in line)
+        stock_line = next(line for line in generated.splitlines() if line.lstrip().startswith('VMOPTIONS="') and
+                          "-Dbundles.properties=HMI/config/" in line)
         cmd = "\n".join(["VMOPTIONS=base", "BOOTCLASSPATH=original", "SYSTEM_RUNMODE=" + mode,
                          lines[0], stock_line, lines[1], lines[2], 'echo "$VMOPTIONS $BOOTCLASSPATH"'])
         return subprocess.check_output(["ksh", "-c", cmd], text=True).strip()
@@ -55,10 +56,74 @@ def test_launcher(tmp, hmi, script, payload, esd):
     train.write_text("46924065 401 25 WRONG\n")
     run("Unsupported train")
     assert not log.exists() and launcher.read_text() == original
-    train.write_text("46924065 401 25 MST2_CN_VW_PQ_P0478T\n")
-    config.write_bytes(stock + b"\nBundle.Name.77 = Used\n")
-    run("Existing hook")
-    assert not log.exists()
+    pq_train = "46924065 401 25 MST2_CN_VW_PQ_P0478T\n"
+    train.write_text(pq_train)
+    launcher.write_text(original.replace("VERSION=H29.319.93", "VERSION=H29.000.00"))
+    run("Unsupported HMI version")
+    launcher.write_text(original)
+    for invalid in (stock + b"\nBundle.Name.77 = Used\n",
+                    stock + b"\nBundle.Activator.77=another.Activator\n",
+                    stock + b"\nBundle.Startup.Managed = 1, 77, 42\n",
+                    stock.replace(b"23,15", b"77,15")):
+        config.write_bytes(invalid)
+        run("Bundle 77 in use")
+        assert config.read_bytes() == invalid and not log.exists()
+    for invalid in (stock + b"\nBundle.Startup.Autostart = 1,15\n",
+                    stock.replace(b"23,15", b"23,15,17"),
+                    stock.replace(b"StartupManager", b"OtherManager")):
+        config.write_bytes(invalid)
+        run("Expected one autostart")
+        assert config.read_bytes() == invalid and not log.exists()
+    config.write_bytes(stock)
+    info.unlink()
+    train.write_text("")
+    run("Cannot identify P0478T")
+    assert not log.exists() and launcher.read_text() == original
+
+    pq = info.with_name("hmipq.info")
+    zr = info.with_name("hmizr.info")
+    mixed = original.replace("STD2NavPQ_CHN", "STD2Nav_CHN")
+    mixed = mixed.replace('\nVMOPTIONS="$VMOPTIONS -Dbundles', '\n  VMOPTIONS="$VMOPTIONS -Dbundles')
+    mixed = mixed.replace('\nPARAMETERS="$PARAMETERS -Xbootclasspath:',
+                          '\nBOOTCLASSPATH="$BOOTCLASSPATH -Xbootclasspath/p:$MIBJAR/AAtoKombi.jar"'
+                          '\nPARAMETERS="$PARAMETERS -Xbootclasspath:')
+    launcher.write_text(mixed)
+    custom = re.sub(rb"(?m)^Bundle\.Startup\.Autostart = [^\n]+",
+                    b"  Bundle.Startup.Autostart=1, 19, 10, 23, 15  ", stock)
+    custom += b"\n# 77 is free\nBundle.Name.177 = Other\n"
+    config.write_bytes(custom)
+    zr.write_text('Version = "4478046"\n')
+    run("ARMED -")
+    session = (local / "session").read_text().strip()
+    env = (sd / "dump/offroad" / session / "environment.txt").read_text().splitlines()
+    assert env[:5] == ["train=", "version=H29.319.93", "variant=STD2Nav_CHN", "hmipq=", "hmizr=4478046"]
+    assert env[5] == ("isPQVariant_option=yes" if module.name == "hmipq.info" else "isPQVariant_option=no")
+    private = (local / "bundles.properties").read_bytes()
+    assert private.startswith(custom.replace(b"23, 15  ", b"23, 77,15  "))
+    assert f"session={session} " in boot("normal")
+    run("RESTORED")
+    assert launcher.read_text() == mixed and config.read_bytes() == custom
+
+    train.write_text(pq_train)
+    pq.write_text('Version = "4478045"\n')
+    run("ARMED -")
+    session = (local / "session").read_text().strip()
+    env = (sd / "dump/offroad" / session / "environment.txt").read_text()
+    assert "train=MST2_CN_VW_PQ_P0478T" in env and "hmipq=4478045\nhmizr=4478046" in env
+    run("RESTORED")
+    zr.unlink()
+    run("ARMED -")
+    run("RESTORED")
+    pq.unlink()
+    unlabelled = mixed.replace("# HMI Variant: STD2Nav_CHN", "# customized")
+    launcher.write_text(unlabelled)
+    run("ARMED -")
+    run("RESTORED")
+    assert launcher.read_text() == unlabelled and config.read_bytes() == custom
+    print("PASS  PQ/ZR metadata, mixed launcher, custom autostart, bundle collisions and diagnostics")
+
+    info.write_bytes(module.read_bytes())
+    launcher.write_text(original)
     config.write_bytes(stock)
     (sd / "PQOffroad.jar.gz").write_bytes(payload[:-7])
     run("Bad payload")

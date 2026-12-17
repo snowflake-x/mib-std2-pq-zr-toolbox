@@ -1,6 +1,6 @@
 # PQ 0478 越野仪表与功率监视器记录器
 
-仅针对 `MST2_CN_VW_PQ_P0478T`。使用本地原厂类库和模拟服务完成了离线测试，尚未通过实车验证。
+适用于 `MST2_CN_VW_PQ_P0478T`，包括使用 ZR 0478 HMI 的 PQ 车机。已用实车导出的 HMI 类库、原厂 PQ 和 ZR 启动文件及模拟车辆服务完成离线测试，尚未实车验证。记录器需要可写的 SD1 或 SD2，不能把日志写到 USB 盘。
 
 记录器独立订阅车机 DSI 车辆服务，同时读取越野仪表和功率监视器使用的显示模型。能够比较车机提供的字段、量程和页面输入。无法从这份记录直接确定具体 CAN ID、网关转发表或某个原厂模块是否订阅成功。记录器不发送原始 CAN 帧，不调用车辆控制接口。
 
@@ -10,7 +10,7 @@
 
 1. 从 [Releases](https://github.com/snowflake-x/mib-std2-pq-zr-toolbox/releases) 下载 `MIBSTD2_Toolbox-PQ-P0478T.zip`，校验随附的 SHA-256，将内容解压到单独的可写 FAT32 卡根目录。使用可用空间超过 1 GB 的卡。保留 `custom/java/PQOffroad.jar.gz` 的压缩格式和目录结构。
 2. 已装 Toolbox 时，执行 `Update_and_Uninstall → Update Toolbox from SD card or USB drive`，完成后重新打开绿色菜单。自定义绿菜单和脚本请事先备份。首次安装先核对项目根目录 README 中的机型、GEM 版本及安装要求。仅安装或更新 Toolbox 不会自动启用记录器。
-3. 在 `Customization → HMI patches` 点击 `Enable Offroad Logger`。看到 `ARMED` 后保留 SD 卡并完整重启。若有两个卡槽，只保留一张带记录器的卡。记录会跨页面运行，最多约 15 分钟或 24 MiB。
+3. 在 `Customization → HMI patches` 点击 `Enable Offroad Logger`。看到 `ARMED` 后保留 SD 卡并完整重启。若有两个卡槽，只保留一张带记录器的卡。记录会跨页面运行，最多约 15 分钟或 24 MiB。记录器和 AAtoKombi 都会修改启动脚本，在记录器还原之前不要安装、更新或卸载 AAtoKombi。
 4. **停车后选择 `Disable Offroad Logger`**。即使已经超时，也需要这一步来移除启动改动。看到 `RESTORED` 后重启车机，正常弹出 SD 卡。在电脑上查看 `dump/offroad/数字会话号/`。启用后未重启就停用会取消本次记录。
 
 ## 可选的独立脚本包
@@ -21,7 +21,7 @@
 2. 在绿色工程菜单中进入 `mibstd2_toolbox → Tools → Run toolbox.sh script from the root of the Toolbox drive`。等待显示 `ARMED`。如果提示 `ERROR`，请保留错误原文。不要强行跳过固件检查。
 3. 保持 SD 卡插入，完整重启车机。记录器只在下一次正常启动时加载，最多等 120 秒找卡，找到对应会话后自动记录。进入越野页面，在停车时确认转角随方向盘变化，再切换到功率监视器对照。记录跨页面持续进行，行驶中无需操作。约 15 分钟或 24 MiB 时自动停止写入。
 4. **停车后再次执行同一入口**，即使超时也要执行这一步。它请求停止、显示统计并移除启动改动。看到 `RESTORED` 后重启车机，等车机启动完成后按正常流程弹出 SD 卡。若在第 2 步后尚未重启就再次执行，会取消记录。
-5. 在电脑上打开 `dump/offroad/数字会话号/`。保留包含 `DONE` 的完整会话。多次记录各用一个目录。需要分享时可以只提供 CSV、`status.txt` 和 `DONE` 或 `FAILED`，无需发送 `runHMI.before`。记录包含时间、车速、转角、海拔和航向，未采集 VIN、街名或经纬度。
+5. 在电脑上打开 `dump/offroad/数字会话号/`。保留包含 `DONE` 的完整会话。多次记录各用一个目录。需要分享时可以只提供 CSV、`environment.txt`、`status.txt` 和 `DONE` 或 `FAILED`，无需发送 `runHMI.before`。记录包含时间、车速、转角、海拔和航向，未采集 VIN、街名或经纬度。
 
 ## 怎么判断有没有录到
 
@@ -31,6 +31,7 @@
 
 | 文件 | 内容 |
 | --- | --- |
+| `environment.txt` | 启用时读到的软件串、启动脚本版本及变体注释、两个 HMI 模块版本、脚本是否包含 `isPQVariant` 启动参数。空值表示未读到。仅反映启动配置，不能据此确定实际加载的 JXE |
 | `dynamic.csv` | DSI 14 的全部 27 个字段。两个车速各拆成数值、状态、单位。重点对照 `wheelAngle`、`currentOutputPower`、`absChargingAirPressure`、两轴加速度、转速和扭矩 |
 | `options.csv` | DSI 12、16 和仪表 4 中有关字段的 `state`、`reason`。选项状态 0 表示未提供，1 表示暂不可用，2 表示正常 |
 | `limits.csv` | DSI 17 的最大功率、最大绝对压力、最大扭矩、排量、喷射类型 |
@@ -44,7 +45,11 @@
 
 ## 启动改动与恢复
 
-安装脚本核对车机 HMI 模块版本 4478045、启动脚本 H29.319.93、STD2NavPQ_CHN 变体及启动配置。能读到软件串时也会核对完整版本。它会短暂以读写方式挂载系统分区，备份 `/tsd/hmi/runHMI.sh` 到 SD 会话目录的 `runHMI.before`，在 `/tsd/hmi/.pq-offroad/` 中保存原脚本、独立 JAR 和一份新增 77 号组件的配置副本。原始 JXE、全局组件配置和其他插件的 `.bak` 文件保持原样。
+从 pq.5 起，读到 `MST2_CN_VW_PQ_P0478T` 时允许 PQ 和 ZR 模块信息并存、缺失或与启动脚本注释不一致。读不到软件串时，至少要能识别 `hmipq.info` 的 4478045 或 `hmizr.info` 的 4478046。明确读到其他软件串时会退出。两套已验证的启动脚本版本都是 `H29.319.93`，记录器仍检查此版本及组件配置和启动类路径的加载位置。
+
+脚本保留现有组件顺序，只在普通自启动列表末尾的 `StartupManager`（15 号）之前插入 77 号记录器。如果 77 号已被占用、普通自启动列表不唯一或 15 号不在末尾，会在改写系统前退出。无需手动修改模块信息、变体注释或启动参数。
+
+脚本将 `/tsd/hmi/runHMI.sh` 备份到 SD 会话目录的 `runHMI.before`，短暂以读写方式挂载系统分区，在 `/tsd/hmi/.pq-offroad/` 中保存原脚本、独立 JAR 和新增 77 号组件的配置副本。原始 JXE、全局组件配置和其他插件的 `.bak` 文件保持原样。
 
 启动钩子仅在普通启动且成功将 `/tsd/var/pq-offroad.armed` 改名为 `.used` 后加载组件。若首次开机 HMI 异常，停车后再次完整重启，已消耗标记时会走原来的启动路径。再用同一入口清理。若脚本提示还原校验失败，会停止覆盖启动文件，请留存屏幕提示和备份。不要在安装和清理期间更新固件或同时操作其他插件。
 

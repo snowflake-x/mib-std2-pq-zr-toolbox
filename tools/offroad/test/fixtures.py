@@ -89,11 +89,14 @@ def launcher(tmp):
     config.mkdir(parents=True)
     info.mkdir(parents=True)
     (info / "hmipq.info").write_text('Version = "4478045"\n')
-    (config / "bundles.properties").write_text("Bundle.Startup.Autostart = 1,10,76,19,11,16,18,44,12,13,14,72,17,23,15\n")
+    (config / "bundles.properties").write_text(
+        "Bundle.Startup.Autostart = 1,10,76,19,11,16,18,44,12,13,14,72,17,23,15\n"
+        "Bundle.Name.15 = StartupManager\n")
     (hmi / "runHMI.sh").write_text("""#!/bin/sh
 VERSION=H29.319.93
 # HMI Variant: STD2NavPQ_CHN
 VMOPTIONS="$VMOPTIONS -Dbundles.properties=HMI/config/bundles.properties"
+VMOPTIONS="$VMOPTIONS  -Dde.vw.mib.asl.framework.internal.lsc.isPQVariant"
 BOOTCLASSPATH=original
 # BOOTCLASSPATH=other
 PARAMETERS="$PARAMETERS -Xbootclasspath:$BOOTCLASSPATH"

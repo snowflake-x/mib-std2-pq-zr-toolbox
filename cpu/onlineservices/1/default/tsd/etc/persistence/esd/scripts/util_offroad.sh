@@ -46,11 +46,64 @@
     unpatch() {
         sed '/^# PQ-OFFROAD BEGIN$/,/^# PQ-OFFROAD END$/d' "$1"
     }
+    module_version() {
+        [ -r "$1" ] && awk -F'"' '/^[ \t]*Version[ \t]*=/ {print $2; exit}' "$1"
+    }
+    check_hmi() {
+        train=$(awk '/46924065 401 25/ {print $4; exit}' /tsd/var/persistence/.persistence.vault 2>/dev/null | sed 's/[^[:print:]]//g')
+        pq=$(module_version /tsd/etc/swdownload/modules/hmipq.info)
+        zr=$(module_version /tsd/etc/swdownload/modules/hmizr.info)
+        version=$(awk -F= '/^VERSION=/ {gsub(/[" \t\r]/, "", $2); print $2; exit}' "$hmi")
+        variant=$(awk '/^# HMI Variant:/ {print $4; exit}' "$hmi")
+        pq_option=no
+        if grep -q '^[[:blank:]]*VMOPTIONS=.*-Dde[.]vw[.]mib[.]asl[.]framework[.]internal[.]lsc[.]isPQVariant' "$hmi"; then
+            pq_option=yes
+        fi
+        echo "HMI ${version:-unknown} ${variant:-unlabelled} PQ=${pq:--} ZR=${zr:--}"
+        # On converted PQ units the module metadata and launcher label can disagree.
+        case "$train" in
+            MST2_CN_VW_PQ_P0478T) ;;
+            '') [ "$pq" = 4478045 ] || [ "$zr" = 4478046 ] ||
+                    fail "Cannot identify P0478T from train or HMI modules." ;;
+            *) fail "Unsupported train $train" ;;
+        esac
+        [ "$version" = H29.319.93 ] || fail "Unsupported HMI version. No changes."
+        if grep -q -e 'PQ-OFFROAD' -e 'pq_record' -e 'pq-offroad' "$hmi"; then
+            fail "Existing Offroad hook. No changes."
+        fi
+    }
+    prepare_bundles() {
+        # Only edit normal autostart. Other startup lists can also reserve ID 77.
+        config=$(awk -F= '
+        /^[ \t]*Bundle[.]/ {
+            key = $1
+            value = $2
+            gsub(/[ \t]/, "", key)
+            gsub(/[ \t\r]/, "", value)
+            if (key ~ /[.]77$/ || (key ~ /^Bundle[.]Startup[.]/ && value ~ /(^|,)77(,|$)/)) busy = 1
+            if (key == "Bundle.Name.15" && value == "StartupManager") manager++
+            if (key == "Bundle.Startup.Autostart") {
+                lists++
+                if (value ~ /^([0-9]+,)+15$/ && value !~ /(^|,)15,/)
+                    inserted = sub(/15[ \t\r]*$/, "77,&")
+            }
+        }
+        { print }
+        END {
+            if (busy) exit 77
+            if (lists != 1 || manager != 1 || !inserted) exit 1
+            print "Bundle.Name.77 = PQOffroad"
+            print "Bundle.Activator.77 = pq.offroad.Activator"
+        }' "$bundles") || case $? in
+            77) fail "Bundle 77 in use. No changes." ;;
+            *) fail "Expected one autostart list ending in StartupManager (15). No changes." ;;
+        esac
+    }
     patch() {
         # Leave both stock lines intact, so removing the marked regions must
         # reproduce the input byte for byte. No code is loaded from the SD at boot.
         awk -v id="$session" -v dir="$localdir" -v flag="$flag" '
-        $0 == "VMOPTIONS=\"$VMOPTIONS -Dbundles.properties=HMI/config/bundles.properties\"" {
+        /^[ \t]*VMOPTIONS="\$VMOPTIONS -Dbundles[.]properties=HMI\/config\/bundles[.]properties"[ \t]*$/ {
             a++
             print "# PQ-OFFROAD BEGIN"
             print "pq_record=no"
@@ -67,7 +120,7 @@
             print "# PQ-OFFROAD END"
             next
         }
-        $0 == "PARAMETERS=\"$PARAMETERS -Xbootclasspath:$BOOTCLASSPATH\"" {
+        /^[ \t]*PARAMETERS="\$PARAMETERS -Xbootclasspath:\$BOOTCLASSPATH"[ \t]*$/ {
             if (a != 1) exit 1
             b++
             print "# PQ-OFFROAD BEGIN"
@@ -165,19 +218,11 @@
         payload="$sd/custom/java/PQOffroad.jar.gz"
     fi
     base="$sd/dump/offroad"
-    echo "Offroad logger - CN PQ P0478T only"
+    echo "Offroad logger - CN PQ P0478T with PQ/ZR HMI"
     [ -s "$payload" ] || fail "Missing PQOffroad.jar.gz."
     [ ! -e "$flag.armed" ] && [ ! -e "$flag.used" ] || fail "Stale session marker."
-    train=$(awk '/46924065 401 25/ {print $4; exit}' /tsd/var/persistence/.persistence.vault 2>/dev/null | sed 's/[^[:print:]]//g')
-    case "$train" in ''|MST2_CN_VW_PQ_P0478T) ;; *) fail "Unsupported train $train" ;; esac
-    grep -q '^Version = "4478045"' /tsd/etc/swdownload/modules/hmipq.info &&
-        grep -q '^VERSION=H29[.]319[.]93$' "$hmi" &&
-        grep -q '^# HMI Variant: STD2NavPQ_CHN$' "$hmi" &&
-        grep -q '^Bundle.Startup.Autostart = 1,10,76,19,11,16,18,44,12,13,14,72,17,23,15$' "$bundles" ||
-        fail "HMI or bundle mismatch. No changes."
-    if grep -q -e 'PQ-OFFROAD' -e 'pq_record' -e 'pq-offroad' "$hmi" || grep -q '77' "$bundles"; then
-        fail "Existing hook or bundle 77. No changes."
-    fi
+    check_hmi
+    prepare_bundles
 
     mkdir -p "$base" || fail "Check SD write lock."
     stamp=$(date +%Y%m%d%H%M%S) || fail "No clock."
@@ -190,6 +235,9 @@
     out="$base/$session"
     mkdir "$out" && cp "$hmi" "$out/runHMI.before" && same "$hmi" "$out/runHMI.before" ||
         fail "Cannot verify SD backup. No changes."
+    printf '%s\n' "train=$train" "version=$version" "variant=$variant" "hmipq=$pq" "hmizr=$zr" \
+        "isPQVariant_option=$pq_option" > "$out/environment.txt" ||
+        fail "Cannot save HMI details to SD. No changes."
     echo "Preparing $session - do not interrupt."
     writable_mount
     mkdir "$localdir" || fail "Cannot stage launcher."
@@ -199,16 +247,7 @@
         gzip -dc "$payload" > "$localdir/PQOffroad.jar" &&
         [ -s "$localdir/PQOffroad.jar" ] || fail "Bad payload or insufficient space."
 
-    # Build a private copy from the current config. Keep the StartupManager last.
-    awk '/^Bundle[.]Startup[.]Autostart = / { n++; sub(/,15$/, ",77,15") }
-         {print}
-         END {
-             if (n != 1) exit 1
-             print "Bundle.Name.77 = PQOffroad"
-             print "Bundle.Activator.77 = pq.offroad.Activator"
-         }' "$bundles" > "$localdir/bundles.properties" &&
-        grep -q ',77,15$' "$localdir/bundles.properties" &&
-        grep -q '^Bundle.Activator.77 = pq.offroad.Activator$' "$localdir/bundles.properties" &&
+    printf '%s\n' "$config" > "$localdir/bundles.properties" &&
         chmod 755 "$localdir" && chmod 644 "$localdir/PQOffroad.jar" "$localdir/bundles.properties" ||
         fail "Cannot prepare bundle config."
 
