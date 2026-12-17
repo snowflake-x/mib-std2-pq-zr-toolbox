@@ -52,7 +52,7 @@ Checksum = "97c3c19f2a34777dc8a514e0f7576a11260c1be3"
 
 FileName = "/tsd/etc/persistence/esd/mibstd2-main.esd"
 FileSize = "982"
-Checksum = "fb94e29516d31840c7001cc1da7cc043e60f3cd1"
+Checksum = "3fee2d899cdf0aab5d29d36aecbb48e8dd8b2268"
 
 FileName = "/tsd/etc/persistence/esd/mibstd2-mibinfo.esd"
 FileSize = "3607"

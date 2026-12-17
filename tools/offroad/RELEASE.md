@@ -1,19 +1,20 @@
-## PQ 原厂固件比对 · 实验版
+# v1.5.1-pq.5
 
-本次新增只读比对工具，已用 **MST2_CN_VW_PQ_P0478T** 离线测试，尚未实车验证。两个附件均不含原厂升级包。请自行准备与车机完整版本号一致的可信原厂包。每个 ZIP 都附有 SHA-256 校验文件。
+功率记录器现在能识别装了 ZR 0478 HMI 的国行 PQ 车机。版本串仍需匹配 `MST2_CN_VW_PQ_P0478T`，启动脚本版本为 `H29.319.93`。改过组件顺序或缺少 PQ 变体注释，也可以启用。77 号已占用，或启动列表最后一项不是 `StartupManager` 时，脚本会退出。
 
-- **PQ-Firmware-Diff.zip** 适合已经安装原版 Toolbox 的用户。解压到空白可写 FAT32 SD 卡根目录，保留卡内的 `toolbox.sh`。在绿菜单下打开 `Tools → Run toolbox.sh script from the root of the Toolbox drive`。无需更新 Toolbox。
-- **MIBSTD2_Toolbox-PQ-P0478T.zip** 是完整 Toolbox。已有 Toolbox 可从 `Update_and_Uninstall → Update Toolbox from SD card or USB drive` 更新。重新打开绿菜单后选择 `Tools → Firmware_compare → Compare drivers and JARs`。
+`dump/offroad/<会话号>/environment.txt` 新增了 HMI 版本、模块号和 PQ 启动参数。日志数据格式不变。已用实车导出的 HMI 类库和两套原厂启动脚本做过离线测试，尚未实车验证。
 
-运行前将原厂升级包的外层解压到同一张卡的 `stock/` 目录，确保有 `stock/metainfo2.txt` 和 `stock/cpu/`，保留模块的 `.tar.gz`。比对过程不刷机、不改启动脚本，无需重启。完成后查看 `dump/firmware-diff/<日期时间-序号>/summary.txt`、`changes.txt` 和 `files.tsv`。工具核对 CPU 压缩包分块校验值，未验证原厂签名。详见[比对工具说明](https://github.com/snowflake-x/mib-std2-pq-zr-toolbox/blob/v1.5.1-pq.1/tools/firmware-diff/README.md)。
+## 下载
 
-## 完整版保留 PQ 越野仪表与功率监视器记录器
+- `MIBSTD2_Toolbox-PQ-P0478T.zip` 是基础包，带功率记录器和固件比对工具。解压到空白 FAT32 SD 卡根目录，已装 Toolbox 的车机从 `Update_and_Uninstall → Update Toolbox from SD card or USB drive` 更新。首次安装先看项目 README。
+- `PQ-Firmware-Diff.zip` 只做固件比对。把同版本原厂包解压到卡上的 `stock/`，保留 CPU 模块的 `.tar.gz`。在绿菜单里选 `Tools → Run toolbox.sh script from the root of the Toolbox drive`。结果在 `dump/firmware-diff/`。
 
-仅适用于 **MST2_CN_VW_PQ_P0478T**。下载附件 **MIBSTD2_Toolbox-PQ-P0478T.zip**，将内容解压到空白可写 FAT32 SD 卡根目录。GitHub 自动生成的 Source code 压缩包不适合作为安装卡。
+## 录一次功率日志
 
-- 已装 Toolbox 时，先用 `Update_and_Uninstall → Update Toolbox from SD card or USB drive` 更新并重新打开绿色菜单。首次安装请先核对项目 README 中的主机兼容性及安装要求。
-- 停车并保持稳定供电。在 `Customization → HMI patches` 中选择 `Enable Offroad Logger`。出现 `ARMED` 后保留 SD 卡并完整重启车机。建议先原地测试 30–60 秒。
-- 自动记录约 15 分钟，或达到约 24 MiB 时停止。停车后选择 `Disable Offroad Logger`，出现 `RESTORED` 后再重启。超时后仍需执行停用。数据保存在卡内 `dump/offroad/`。
-- 日志包括方向盘转角、油水温、功率、增压、加速度、量程、有效标志及显示模型，包含车速和时间等行驶信息。记录器用于诊断，未修复功率监视器零值问题。
+停车后进 `Customization → HMI patches`，选 `Enable Offroad Logger`。看到 `ARMED` 后保留 SD 卡并完整重启。先原地录 30–60 秒，转一下方向盘。
 
-**仅通过离线测试，尚未实车验证。** 启用记录器会暂时修改 `runHMI.sh`。一次性启动标记消耗后再次开机会跳过记录器，启动脚本损坏时仍可能黑屏。请保留 `runHMI.before` 备份。详细说明见包内 `tools/offroad/README.md`。
+录完选 `Disable Offroad Logger`。看到 `RESTORED` 后重启再退卡。即使录满 15 分钟或 24 MiB，也得停用一次才能还原 `runHMI.sh`。保留卡上的 `runHMI.before` 备份。停用前不要改动其他 HMI 插件。
+
+## 仪表导航
+
+公开包有 AAtoKombi 菜单，不带插件 JAR。需要 Android Auto 或 CarLife 转向提示的，按 `tools/aatokombi/README.md` 在本地编译。已装 pq.4 插件的车机不用重装。CarLife 暂不显示距离和地图，测试日志要在重启前导出。AAtoKombi 适配代码沿用上游 CC BY-NC 4.0，仅供非商业使用。

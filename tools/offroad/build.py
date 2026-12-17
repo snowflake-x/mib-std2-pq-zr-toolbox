@@ -107,6 +107,10 @@ def sync_menu(script, payload):
 
 def sync_files(files):
     """Keep both GEM payloads and their CRLF manifests in sync."""
+    main = ESD / "mibstd2-main.esd"
+    version = (HERE / "VERSION").read_bytes().strip()[1:]
+    files[main] = re.sub(rb'(?m)^(# Version:[ \t]+|[ \t]+label[ \t]+"Welcome to MIB STD2 PQ/ZR Toolbox v)[^"\s]+',
+                         lambda match: match[1] + version, (ROOT / CPU / main).read_bytes())
     for base in (ROOT / CPU, ROOT / "toolbox/gem" / CPU):
         manifest = base / "hashes.txt"
         text = manifest.read_text()
