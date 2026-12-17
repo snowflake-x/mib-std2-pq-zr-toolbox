@@ -14,7 +14,9 @@ cpu/onlineservices/1/default/hashes_calc.py
 
 # Local factory firmware archives and extracted files
 /MST2_*.7z
-/firmware/
+firmware/
 /stock/
 /PQ-Firmware-Diff-*-SD.zip
 /tools/firmware-diff/PQ-Firmware-Diff.zip
+/dist/
+/.codex-attachments/
