@@ -1,6 +1,6 @@
 #!/bin/ksh
 # AAtoKombi helpers, sourced by activate_aatokombi.sh and deactivate_aatokombi.sh (not a menu item).
-# The caller has the system partition mounted read/write. Every function prints what it did and
+# Only akb_prepare_pq runs before the read/write remount. Every function prints what it did and
 # returns 0 on success, 1 when it changed nothing.
 #
 #   akb_dm_install <libkb_dm.so>  DisplayManager hook for the Android Auto map on the cluster: copy,
@@ -24,6 +24,26 @@ AKB_DM_LIB=$AKB_LIBDIR/libkb_dm.so
 AKB_CPU=/tsd/etc/system/cpu.conf
 AKB_VAR=/tsd/var/aatokombi
 AKB_ESD=/tsd/etc/persistence/esd
+AKB_PQ_GAL=/dev/shmem/aatokombi-pq.so
+
+akb_prepare_pq() {
+	typeset STOCK=$GAL_DIR/$GAL
+	if [ "$TRAIN" != MST2_CN_VW_PQ_P0478T ]; then
+		echo "Aborted. This AAtoKombi package requires MST2_CN_VW_PQ_P0478T."
+		return 1
+	fi
+	if [ -e "$GAL_SRC" ] || [ -e "$DM_SRC" ] || ls "$MENU_SRC"/aatokombi*.esd >/dev/null 2>&1; then
+		echo "Aborted. Do not mix the CN PQ package with another AAtoKombi build."
+		return 1
+	fi
+	[ ! -f "$GAL_BU" ] || STOCK=$GAL_BU
+	LD_LIBRARY_PATH=/j9/bin:/proc/boot:${LD_LIBRARY_PATH} on -p 8 /j9/bin/j9 -jcl:foun11 \
+		-Xms2m -Xmx12m -Djava.home=/j9 -cp "$PQ_HELPER" pq.aatokombi.Prepare \
+		/tsd/hmi/ifs/MIBHMI.jxe "$JAR_SRC" "$STOCK" "$AKB_PQ_GAL" || {
+		echo "Aborted. Could not prepare CN PQ AAtoKombi. No system files changed."
+		return 1
+	}
+}
 
 # File size, empty when the file is missing. awk's stderr is dropped: in the Green Engineering
 # Menu's environment every awk start prints a libsigsevfix SignalAction line to the console.

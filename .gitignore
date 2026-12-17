@@ -5,6 +5,12 @@
 
 # Custom stuff
 /custom/java/AAtoKombi.jar
+/custom/sal/PreparePQ.jar
+/tools/aatokombi/**/*.jar
+/tools/aatokombi/**/*.jxe
+/tools/aatokombi/**/*.so
+/tools/aatokombi/**/*.class
+/tools/aatokombi/**/gal.delta
 /custom/sal/libext.google.gal.receiver.so
 /custom/sal/libkb_dm.so
 /custom/greenmenu/aatokombi*.esd

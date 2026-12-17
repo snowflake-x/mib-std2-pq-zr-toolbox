@@ -3,7 +3,8 @@
 # Installs BOTH required parts:
 #   * AAtoKombi.jar               -> /tsd/hmi/HMI/jar/, loaded via runHMI.sh bootclasspath
 #   * patched libgal (the shim)   -> /tsd/lib/sal/gal/, feeds turn-by-turn to /dev/shmem/aa_nav
-# and, when they are on the SD card, the optional parts:
+# The CN PQ package reconstructs libgal in RAM from this unit's stock copy before remounting.
+# Optional parts for a separately built map package:
 #   * libkb_dm.so (next to the libgal in custom/sal/) -> /tsd/lib/aatokombi/, preloaded into
 #     DisplayManager via cpu.conf: the Android Auto map on the cluster. It must come from the same
 #     build as the libgal, so without it on the SD a hook from an earlier install is removed.
@@ -26,7 +27,7 @@ export MIBPATH=$HMI_SH
 export SDPATH=$TOPIC/runHMI.sh
 export TYPE="file"
 
-echo "This script installs AAtoKombi: Android Auto turn-by-turn navigation on the cluster."
+echo "Installing AAtoKombi. The CN PQ test package includes CarLife turn guidance."
 echo "NOTE: NEVER interrupt the process with -Back- button or removing SD Card!"
 echo
 
@@ -38,16 +39,15 @@ JAR_SRC=$VOLUME/custom/java/$JAR
 GAL_SRC=$VOLUME/custom/sal/$GAL
 DM_SRC=$VOLUME/custom/sal/libkb_dm.so
 MENU_SRC=$VOLUME/custom/greenmenu
+PQ_HELPER=$VOLUME/custom/sal/PreparePQ.jar
 
 # --- pre-flight gates: do NOTHING unless every required input/target is in place ---
 if [ ! -e "$JAR_SRC" ]; then
 	echo "Aborted. Missing on SD: custom/java/$JAR"
 	exit 1
 fi
-if [ ! -e "$GAL_SRC" ]; then
-	echo "Aborted. Missing on SD: custom/sal/$GAL"
-	echo "Build the patched libgal from THIS unit's own libgal first (see the project README;"
-	echo "use the 'Dump AAtoKombi build sources' menu item to extract the stock files)."
+if [ ! -f "$PQ_HELPER" ] && [ ! -e "$GAL_SRC" ]; then
+	echo "Aborted. Missing custom/sal/PreparePQ.jar or a separately built $GAL."
 	exit 1
 fi
 if [ ! -f "$HMI_SH" ]; then
@@ -66,8 +66,23 @@ if [ ! -f "$HOOK_SH" ] || [ ! -f "$AKB_UTIL" ]; then
 fi
 . $AKB_UTIL
 
+if [ -f "$PQ_HELPER" ]; then
+	trap 'rm -f "$AKB_PQ_GAL"' EXIT
+	akb_prepare_pq || exit 1
+	GAL_SRC=$AKB_PQ_GAL
+fi
+
 # Mount system partition read/write
 . /tsd/etc/persistence/esd/scripts/util_mount.sh
+
+if [ ! -f "$GAL_BU" ]; then
+	if ! cp "$GAL_DIR/$GAL" "$GAL_BU" || ! cmp "$GAL_DIR/$GAL" "$GAL_BU"; then
+		rm -f "$GAL_BU"
+		echo "Aborted. Could not back up the original GAL receiver."
+		. /tsd/etc/persistence/esd/scripts/util_mount_ro.sh
+		exit 1
+	fi
+fi
 
 # --- 1) install the jar, and verify the copy actually landed (guard against a ro partition) ---
 echo -ne "-- Installing $JAR...\n"
@@ -82,12 +97,8 @@ if [ -z "$JDST_SZ" ] || [ "$JSRC_SZ" != "$JDST_SZ" ]; then
 fi
 echo "$JAR installed."
 
-# --- 2) install the patched GAL receiver library, with stock backup + size verify ---
+# --- 2) install the patched GAL receiver library ---
 echo -ne "-- Installing AA-nav GAL patch...\n"
-if [ ! -f "$GAL_BU" ]; then
-	echo "Backup $GAL_DIR/$GAL -> $GAL_BU"
-	cp $GAL_DIR/$GAL $GAL_BU 2>&1
-fi
 cp -f $GAL_SRC $GAL_DIR/$GAL 2>&1
 chmod a+rx $GAL_DIR/$GAL
 SRC_SZ=$(ls -la $GAL_SRC 2>/dev/null | awk '{print $5}' 2>/dev/null)

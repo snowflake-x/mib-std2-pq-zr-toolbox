@@ -1,0 +1,196 @@
+diff --git a/jar/src/de/vw/mib/asl/internal/androidauto/target/AndroidAutoTarget.java b/jar/src/de/vw/mib/asl/internal/androidauto/target/AndroidAutoTarget.java
+index 16c805a..34816dc 100644
+--- a/jar/src/de/vw/mib/asl/internal/androidauto/target/AndroidAutoTarget.java
++++ b/jar/src/de/vw/mib/asl/internal/androidauto/target/AndroidAutoTarget.java
+@@ -80 +80 @@ public class AndroidAutoTarget
+-    public AndroidAutoTarget(GenericEvents genericEvents, int n, String string) {
++    public AndroidAutoTarget(GenericEvents genericEvents, int n, String string) throws Exception {
+@@ -89 +89 @@ public class AndroidAutoTarget
+-    public AndroidAutoTarget(GenericEvents genericEvents, String string) {
++    public AndroidAutoTarget(GenericEvents genericEvents, String string) throws Exception {
+@@ -98 +98 @@ public class AndroidAutoTarget
+-    public AndroidAutoTarget(GenericEvents genericEvents, int n) {
++    public AndroidAutoTarget(GenericEvents genericEvents, int n) throws Exception {
+@@ -150 +150 @@ public class AndroidAutoTarget
+-    public void gotEvent(EventGeneric eventGeneric) {
++    public void gotEvent(EventGeneric eventGeneric) throws Exception {
+@@ -208 +208 @@ public class AndroidAutoTarget
+-    public void startup() {
++    public void startup() throws org.osgi.framework.InvalidSyntaxException {
+diff --git a/jar/src/de/vw/mib/bap/mqbab2/audiosd/functions/CurrentStationInfo.java b/jar/src/de/vw/mib/bap/mqbab2/audiosd/functions/CurrentStationInfo.java
+index 0a3c9ae..96474d6 100644
+--- a/jar/src/de/vw/mib/bap/mqbab2/audiosd/functions/CurrentStationInfo.java
++++ b/jar/src/de/vw/mib/bap/mqbab2/audiosd/functions/CurrentStationInfo.java
+@@ -102 +102,2 @@ ExboxServiceListener {
+-    private static CurrentStationInfo INSTANCE = null;
++    private static volatile CurrentStationInfo INSTANCE = null;
++    public static boolean isActive() { return INSTANCE != null; }
+@@ -425,3 +426,3 @@ ExboxServiceListener {
+-                    && connType == 3
+-                    && !de.vw.mib.bap.mqbab2.navsd.functions.ClusterCaps.isNavCapable()
+-                    && de.vw.mib.asl.internal.androidauto.target.NavigationHandler.aaRouteGuidanceActive
++                    && ((connType == 3 && !de.vw.mib.bap.mqbab2.navsd.functions.ClusterCaps.isNavCapable()
++                         && de.vw.mib.asl.internal.androidauto.target.NavigationHandler.aaRouteGuidanceActive)
++                        || (connType == 4 && de.vw.mib.bap.mqbab2.navsd.functions.AANavReader.carLifeMedia))
+diff --git a/jar/src/de/vw/mib/bap/mqbab2/navsd/functions/AANavReader.java b/jar/src/de/vw/mib/bap/mqbab2/navsd/functions/AANavReader.java
+index b0b4c2f..cb1c061 100644
+--- a/jar/src/de/vw/mib/bap/mqbab2/navsd/functions/AANavReader.java
++++ b/jar/src/de/vw/mib/bap/mqbab2/navsd/functions/AANavReader.java
+@@ -52 +52 @@ public final class AANavReader implements Runnable {
+-    private final NavigationHandler handler;   // media path only; may be null on a nav-capable unit
++    private volatile NavigationHandler handler;   // media path only; may be null on a nav-capable unit
+@@ -53,0 +54,4 @@ public final class AANavReader implements Runnable {
++    private boolean carLifeConnected;
++    private CarLifeNav.Turn lastCarLifeTurn;
++    public static volatile boolean carLifeMedia;
++
+@@ -62 +66 @@ public final class AANavReader implements Runnable {
+-    private AANavReader(NavigationHandler handler) {
++    AANavReader(NavigationHandler handler) {
+@@ -68,0 +73 @@ public final class AANavReader implements Runnable {
++            if (handler != null) instance.handler = handler;
+@@ -76,0 +82 @@ public final class AANavReader implements Runnable {
++            CarLifeNav.log("poll started intervalMs=" + POLL_MS);
+@@ -80,0 +87 @@ public final class AANavReader implements Runnable {
++            CarLifeNav.log("poll start failed " + t.getClass().getName());
+@@ -86,0 +94,8 @@ public final class AANavReader implements Runnable {
++        try {
++            if (CarLifeNav.poll(this)) return;
++        } catch (Throwable t) {
++            CarLifeNav.log("poll failed " + t.getClass().getName());
++            if (carLifeConnected) {
++                routeCarLife(false, null);
++            }
++        }
+@@ -93,0 +109,35 @@ public final class AANavReader implements Runnable {
++    boolean routeCarLife(boolean connected, CarLifeNav.Turn turn) {
++        if (carLifeConnected != connected) {
++            clearActive();
++            lastStatus = -1;
++            lastCarLifeTurn = null;
++            carLifeConnected = connected;
++        }
++        if (!connected) return false;
++        if (turn == null) {
++            if (lastCarLifeTurn != null) CarLifeNav.log("clear");
++            clearActive();
++            lastCarLifeTurn = null;
++            return true;
++        }
++        // On a PQ unit the HMI file can come from a ZR build. Use the live BAP stages.
++        boolean pqNav = de.vw.mib.bap.mqbpq.navsd.functions.ManeuverDescriptor.isActive();
++        boolean pqMedia = de.vw.mib.bap.mqbpq.audiosd.functions.CurrentStationInfo.isActive();
++        boolean nav = pqNav || (!pqMedia && ManeuverDescriptor.isActive() && ClusterCaps.isNavCapable());
++        if (turn == lastCarLifeTurn && nav == NavState.ACTIVE) return true;
++        if (lastCarLifeTurn != null && nav != NavState.ACTIVE) clearActive();
++        lastCarLifeTurn = turn;
++        cleared = false;
++        carLifeMedia = !nav;
++        if (nav) {
++            publishNavsd(turn.event, turn.side, 0, 0, turn.road, 0, 0);
++            CarLifeNav.log("publish " + (pqNav ? "pqNav" : "mqbNav")
++                    + " element=" + NavState.mainElement + " direction=" + NavState.direction);
++        } else {
++            publishMedia(turn.event, turn.side, 0, turn.road, 0, null);
++            CarLifeNav.log("publish " + (pqMedia ? "pqMedia" : CurrentStationInfo.isActive() ? "mqbMedia" : "mediaPending")
++                    + " event=" + turn.event + " side=" + turn.side);
++        }
++        return true;
++    }
++
+@@ -617 +667,3 @@ public final class AANavReader implements Runnable {
+-        if (navCapable()) {
++        boolean clearNav = carLifeConnected ? NavState.ACTIVE : navCapable();
++        carLifeMedia = false;
++        if (clearNav) {
+diff --git a/jar/src/de/vw/mib/bap/mqbab2/navsd/functions/ManeuverDescriptor.java b/jar/src/de/vw/mib/bap/mqbab2/navsd/functions/ManeuverDescriptor.java
+index d26a553..9103b73 100644
+--- a/jar/src/de/vw/mib/bap/mqbab2/navsd/functions/ManeuverDescriptor.java
++++ b/jar/src/de/vw/mib/bap/mqbab2/navsd/functions/ManeuverDescriptor.java
+@@ -17 +17 @@ import de.vw.mib.bap.mqbab2.generated.navsd.serializer.ManeuverDescriptor_Status
+-import de.vw.mib.bap.mqbab2.generated.navsd.serializer.ManeuverDescriptor_Status$Maneuver_1;
++import de.vw.mib.bap.mqbab2.generated.navsd.serializer.ManeuverDescriptor_Status.Maneuver_1;
+@@ -34,0 +35 @@ NavigationServiceListener {
++    public static boolean isActive() { return INSTANCE != null; }
+@@ -79,2 +80,2 @@ NavigationServiceListener {
+-    private ManeuverDescriptor_Status$Maneuver_1 validateManeuverData(int n, int n2, String string, int n3) {
+-        ManeuverDescriptor_Status$Maneuver_1 maneuverDescriptor_Status$Maneuver_1 = new ManeuverDescriptor_Status$Maneuver_1();
++    private ManeuverDescriptor_Status.Maneuver_1 validateManeuverData(int n, int n2, String string, int n3) {
++        ManeuverDescriptor_Status.Maneuver_1 maneuverDescriptor_Status$Maneuver_1 = new ManeuverDescriptor_Status.Maneuver_1();
+@@ -124 +125 @@ NavigationServiceListener {
+-        ManeuverDescriptor_Status$Maneuver_1 maneuverDescriptor_Status$Maneuver_1;
++        ManeuverDescriptor_Status.Maneuver_1 maneuverDescriptor_Status$Maneuver_1;
+@@ -211 +212 @@ NavigationServiceListener {
+-                ManeuverDescriptor_Status$Maneuver_1 m = this.validateManeuverData(
++                ManeuverDescriptor_Status.Maneuver_1 m = this.validateManeuverData(
+diff --git a/jar/src/de/vw/mib/bap/mqbab2/navsd/functions/TurnToInfo.java b/jar/src/de/vw/mib/bap/mqbab2/navsd/functions/TurnToInfo.java
+index da2b4ea..70b4be2 100644
+--- a/jar/src/de/vw/mib/bap/mqbab2/navsd/functions/TurnToInfo.java
++++ b/jar/src/de/vw/mib/bap/mqbab2/navsd/functions/TurnToInfo.java
+@@ -59,0 +60,6 @@ NavigationServiceListener {
++    protected void setTurnToInfoStatusData(TurnToInfo_Status status) {
++        NavigationTurnToInfo turn = this.getNavigationService().getTurnToInfo();
++        status.turnToInfo.setContent(turn.getTurnToInfoStreet());
++        status.signPost.setContent(turn.getTurnToInfoSignPost());
++    }
++
+@@ -69,3 +75 @@ NavigationServiceListener {
+-                NavigationTurnToInfo n = this.getNavigationService().getTurnToInfo();
+-                turnToInfo_Status.turnToInfo.setContent(n.getTurnToInfoStreet());
+-                turnToInfo_Status.signPost.setContent(n.getTurnToInfoSignPost());
++                this.setTurnToInfoStatusData(turnToInfo_Status);
+diff --git a/jar/src/de/vw/mib/bap/mqbpq/audiosd/functions/CurrentStationInfo.java b/jar/src/de/vw/mib/bap/mqbpq/audiosd/functions/CurrentStationInfo.java
+index f413bf0..1e8991e 100644
+--- a/jar/src/de/vw/mib/bap/mqbpq/audiosd/functions/CurrentStationInfo.java
++++ b/jar/src/de/vw/mib/bap/mqbpq/audiosd/functions/CurrentStationInfo.java
+@@ -73 +73,5 @@ implements TimerNotifier {
+-            try { i.process(-1); } catch (Throwable t) {}
++            try {
++                i.process(-1);
++            } catch (Throwable failure) {
++                de.vw.mib.bap.mqbab2.navsd.functions.CarLifeNav.bapFailure("CurrentStationInfo", failure);
++            }
+@@ -450,2 +454,2 @@ implements TimerNotifier {
+-                    && connType == 3
+-                    && NavigationHandler.aaRouteGuidanceActive
++                    && ((connType == 3 && NavigationHandler.aaRouteGuidanceActive)
++                        || (connType == 4 && de.vw.mib.bap.mqbab2.navsd.functions.AANavReader.carLifeMedia))
+diff --git a/jar/src/de/vw/mib/bap/mqbpq/navsd/functions/ManeuverDescriptor.java b/jar/src/de/vw/mib/bap/mqbpq/navsd/functions/ManeuverDescriptor.java
+index e56667d..f6f8042 100644
+--- a/jar/src/de/vw/mib/bap/mqbpq/navsd/functions/ManeuverDescriptor.java
++++ b/jar/src/de/vw/mib/bap/mqbpq/navsd/functions/ManeuverDescriptor.java
+@@ -43 +43,7 @@ extends ManeuverDescriptorStage {
+-        if (i != null) { try { i.process(-1); } catch (Throwable t) {} }
++        if (i != null) {
++            try {
++                i.process(-1);
++            } catch (Throwable failure) {
++                de.vw.mib.bap.mqbab2.navsd.functions.CarLifeNav.bapFailure("ManeuverDescriptor", failure);
++            }
++        }
+diff --git a/jar/src/de/vw/mib/bap/mqbpq/navsd/functions/RouteGuidanceStatus.java b/jar/src/de/vw/mib/bap/mqbpq/navsd/functions/RouteGuidanceStatus.java
+index 8b3299f..e8ca361 100644
+--- a/jar/src/de/vw/mib/bap/mqbpq/navsd/functions/RouteGuidanceStatus.java
++++ b/jar/src/de/vw/mib/bap/mqbpq/navsd/functions/RouteGuidanceStatus.java
+@@ -23 +23,7 @@ extends RouteGuidanceStatusStage {
+-        if (i != null) { try { i.process(-1); } catch (Throwable t) {} }
++        if (i != null) {
++            try {
++                i.process(-1);
++            } catch (Throwable failure) {
++                de.vw.mib.bap.mqbab2.navsd.functions.CarLifeNav.bapFailure("RouteGuidanceStatus", failure);
++            }
++        }
+diff --git a/jar/src/de/vw/mib/bap/mqbpq/navsd/functions/TurnToInfo.java b/jar/src/de/vw/mib/bap/mqbpq/navsd/functions/TurnToInfo.java
+index 6fd55b5..5adb4fe 100644
+--- a/jar/src/de/vw/mib/bap/mqbpq/navsd/functions/TurnToInfo.java
++++ b/jar/src/de/vw/mib/bap/mqbpq/navsd/functions/TurnToInfo.java
+@@ -24 +24,7 @@ extends TurnToInfoStage {
+-        if (i != null) { try { i.process(-1); } catch (Throwable t) {} }
++        if (i != null) {
++            try {
++                i.process(-1);
++            } catch (Throwable failure) {
++                de.vw.mib.bap.mqbab2.navsd.functions.CarLifeNav.bapFailure("TurnToInfo", failure);
++            }
++        }

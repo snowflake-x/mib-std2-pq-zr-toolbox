@@ -60,22 +60,22 @@ keyValue
 
 keyValue
     value   String sys 0x00000000 0
-    label   "Show Android Auto navigation on the instrument cluster"
+    label   "Android Auto and CarLife turn guidance on the cluster"
 	poll 	0
 
 keyValue
     value   String sys 0x00000000 0
-    label   "Enabling requires AAtoKombi.jar in custom/java and libgal in custom/sal."
+    label   "CN PQ P0478T package: arrows and media, no map. Experimental."
 	poll 	0
 
 keyValue
     value   String sys 0x00000000 0
-    label   "Optional: libkb_dm.so in custom/sal (Android Auto map on the cluster) and"
+    label   "Use working AA or CarLife. Export the CarLife log before reboot."
 	poll 	0
 
 keyValue
     value   String sys 0x00000000 0
-    label   "AAtoKombi menu: custom/greenmenu/aatokombi*.esd + scripts/aatokombi_*.sh"
+    label   "Other builds: supply matching jar and libgal without PreparePQ.jar."
 	poll 	0
 
 script
@@ -85,6 +85,10 @@ script
 script
 	value 	sys 1 0x0100 "/tsd/etc/persistence/esd/scripts/deactivate_aatokombi.sh"
 	label 	"Disable AAtoKombi"
+
+script
+	value 	sys 1 0x0100 "/tsd/etc/persistence/esd/scripts/export_carlife_log.sh"
+	label 	"Export CarLife navigation log"
 
 script
 	value 	sys 1 0x0100 "/tsd/etc/persistence/esd/scripts/dump_aatokombi_sources.sh"
