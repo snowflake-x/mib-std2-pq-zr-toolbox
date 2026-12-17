@@ -107,9 +107,11 @@ mibstd2_toolbox
 
 ## AAtoKombi for CN PQ P0478T
 
-Public Actions builds include the installer and log export menu. Build the two AAtoKombi JARs locally and run `python3 tools/offroad/package.py dist/local --with-aatokombi` to include Android Auto guidance and experimental Baidu CarLife turn prompts. The [AAtoKombi adaptation](tools/aatokombi/) follows [MrGame11's upstream project](https://github.com/MrGame11/mib-std2-AAtoKombi) under [CC BY-NC 4.0](tools/aatokombi/LICENSE.md) for noncommercial use. The Toolbox retains its [MIT license](LICENSE).
+The Actions ZIP includes the installer and log export scripts. The plugin itself is built locally. For Android Auto or Baidu CarLife turn prompts, [build the two JARs](tools/aatokombi/README.md#本地编译) and run `python3 tools/offroad/package.py dist/local --with-aatokombi`.
 
-Requires working projection and a compatible HMI and GAL receiver on `MST2_CN_VW_PQ_P0478T`. Tested offline only. CarLife arrows and road names depend on the phone and head unit delivering turn events. CarLife distance and full-screen maps are unavailable. Back up first and read the [build, installation and recovery guide](tools/aatokombi/README.md) before using `Customization → Navi → Enable AAtoKombi`. Export the CarLife log before rebooting.
+Tested offline on CN PQ P0478T with PQ and ZR HMI files. CarLife support is experimental and does not include distance or maps. Export the CarLife log before rebooting.
+
+The [AAtoKombi adaptation](tools/aatokombi/README.md) follows [MrGame11's original](https://github.com/MrGame11/mib-std2-AAtoKombi) under [CC BY-NC 4.0](tools/aatokombi/LICENSE.md). The Toolbox retains its [MIT license](LICENSE).
 
 ## Compare installed drivers and JARs with stock firmware
 
@@ -117,9 +119,9 @@ Extract the matching official update into `/stock` on the Toolbox SD. Open `Tool
 
 ## PQ offroad logger for CN P0478T
 
-The [PQ offroad logger](tools/offroad/README.md) is available under `Customization → HMI patches`. Enable it while parked, reboot with the SD card inserted, then disable it to restore the HMI launcher. This experimental feature has only been tested offline. See the [Chinese release notes](tools/offroad/RELEASE.md) for the full SD package and the separate standalone option in the logger instructions.
+Under `Customization → HMI patches`, enable the [offroad logger](tools/offroad/README.md) while parked. Reboot with the SD card inserted. Disable the logger to restore the launcher, then reboot before removing the card. Logs are in `dump/offroad/`. Tested offline only.
 
-GitHub Actions tests and packages every push. On this fork, a new version in `tools/offroad/VERSION` on master or a matching version tag publishes a prerelease. See the [workflow](.github/workflows/build.yml).
+[GitHub Actions](.github/workflows/build.yml) builds the base SD package on each push. See the [Chinese release notes](tools/offroad/RELEASE.md).
 
 ## How to use Python3 scripts from the Tools folder
 
