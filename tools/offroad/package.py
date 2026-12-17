@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Package a committed Toolbox tree only. No working-directory files or vehicle data."""
+"""Package HEAD, optionally adding the two locally built AAtoKombi JARs."""
+from argparse import ArgumentParser
 from hashlib import sha1, sha256
 from io import BytesIO
 from pathlib import Path
 import gzip
 import re
 import subprocess
-import sys
 import tarfile
 from zipfile import ZipFile, ZipInfo
 
@@ -17,7 +17,8 @@ FILE = re.compile(r'FileName = "/([^"]+)"\s+FileSize = "(\d+)"\s+Checksum = "([0
 CONTENTS = ("cpu", "custom", "toolbox", "metainfo2.txt", "install.sh", "LICENSE", "README.md",
             "backup/Backups will be placed here", "dump/Dumps will be placed here",
             "tools/offroad/README.md", "tools/offroad/PQ-Offroad-P0478T.zip",
-            "tools/firmware-diff/README.md", "tools/offroad/VERSION")
+            "tools/firmware-diff/README.md", "tools/offroad/VERSION",
+            "tools/aatokombi/README.md", "tools/aatokombi/LICENSE.md")
 
 
 def require(condition, msg):
@@ -46,14 +47,21 @@ def check(files):
             content = files[root + path]
             require(len(content) == int(size) and sha1(content).hexdigest() == digest, root + path)
         print(f"Verified {len(paths)} entries in {root}hashes.txt")
-        for screen in ("mibstd2-hmipatches.esd", "mibstd2-firmware-diff.esd"):
+        for screen in ("mibstd2-hmipatches.esd", "mibstd2-firmware-diff.esd", "mibstd2-nav.esd"):
             menu = files[root + ESD + screen].decode()
             for script in re.findall(r'"/tsd/etc/persistence/esd/scripts/([^"]+)"', menu):
                 require(root + ESD + "scripts/" + script in files, script)
         for name in ("mibstd2-hmipatches.esd", "scripts/activate_offroad.sh",
                      "mibstd2-firmware-diff.esd", "scripts/firmware_diff.sh",
-                     "scripts/deactivate_offroad.sh", "scripts/util_offroad.sh"):
+                     "scripts/deactivate_offroad.sh", "scripts/util_offroad.sh",
+                     "mibstd2-nav.esd", "scripts/activate_aatokombi.sh", "scripts/deactivate_aatokombi.sh",
+                     "scripts/util_aatokombi.sh", "scripts/dump_aatokombi_sources.sh",
+                     "scripts/export_carlife_log.sh"):
             require(files[root + ESD + name] == files[DIRECTORY + ESD + name], name)
+
+    require(not any(name.lower().endswith((".so", ".jxe", "/mibhmi.jar", "/aatokombi.jar",
+                                          "/preparepq.jar", "/gal.delta")) for name in files),
+            "Unexpected AAtoKombi binary or firmware in the base package")
 
     with ZipFile(BytesIO(files["toolbox/utils/FirmwareDiff.jar"])) as jar:
         require(jar.testzip() is None, "Corrupt firmware comparison JAR")
@@ -73,7 +81,28 @@ def check(files):
     require("toolbox.sh" not in files, "Unexpected root script")
 
 
-def package(output):
+def add_local_aatokombi(files):
+    folder = ROOT / "tools/aatokombi"
+    plugin, helper = folder / "AAtoKombi.jar", folder / "PreparePQ.jar"
+    require(plugin.is_file() and helper.is_file(), "Build the local pair first. See tools/aatokombi/README.md")
+    plugin_data, helper_data = plugin.read_bytes(), helper.read_bytes()
+    with ZipFile(BytesIO(plugin_data)) as jar:
+        require(jar.testzip() is None and
+                all(name.startswith("de/") and name.endswith(".class") for name in jar.namelist()) and
+                "de/vw/mib/bap/mqbpq/navsd/functions/ManeuverDescriptor.class" in jar.namelist() and
+                "de/vw/mib/asl/internal/carlife/common/NavigationHandler.class" in jar.namelist() and
+                "de/vw/mib/bap/mqbab2/navsd/functions/CarLifeNav.class" in jar.namelist(),
+                "Invalid PQ AAtoKombi navigation JAR")
+    with ZipFile(BytesIO(helper_data)) as jar:
+        require(jar.testzip() is None and set(jar.namelist()) == {"pq/aatokombi/Prepare.class", "gal.delta"},
+                "Invalid AAtoKombi preparation JAR")
+        require(jar.read("gal.delta")[:20] == sha1(plugin_data).digest(),
+                "Mismatched AAtoKombi JAR and receiver")
+    files["custom/java/AAtoKombi.jar"] = plugin_data
+    files["custom/sal/PreparePQ.jar"] = helper_data
+
+
+def package(output, with_aatokombi=False):
     source = subprocess.check_output(["git", "archive", "--format=tar", "HEAD", "--", *CONTENTS], cwd=ROOT)
     files = {}
     with tarfile.open(fileobj=BytesIO(source)) as tree:
@@ -84,8 +113,11 @@ def package(output):
             files[entry.name] = tree.extractfile(entry).read()
     require(set(CONTENTS[3:]) <= files.keys(), "Missing Toolbox files")
     check(files)
+    if with_aatokombi:
+        add_local_aatokombi(files)
     output.mkdir(parents=True, exist_ok=True)
-    artifact = output / "MIBSTD2_Toolbox-PQ-P0478T.zip"
+    suffix = "-AAtoKombi" if with_aatokombi else ""
+    artifact = output / f"MIBSTD2_Toolbox-PQ-P0478T{suffix}.zip"
     # Fixed dates and stored entries keep the published SHA identical on macOS and Linux.
     with ZipFile(artifact, "w") as archive:
         for path, data in sorted(files.items()):
@@ -101,4 +133,8 @@ def package(output):
 
 
 if __name__ == "__main__":
-    package(Path(sys.argv[1]) if len(sys.argv) == 2 else ROOT / "dist")
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument("output", type=Path, nargs="?", default=ROOT / "dist")
+    parser.add_argument("--with-aatokombi", action="store_true", help="Include the locally built CN PQ pair")
+    args = parser.parse_args()
+    package(args.output, args.with_aatokombi)

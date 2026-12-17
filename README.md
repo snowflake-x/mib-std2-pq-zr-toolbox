@@ -105,6 +105,12 @@ mibstd2_toolbox
 +   +---Uninstall Toolbox                        # Completely uninstalls Toolbox
 ```
 
+## AAtoKombi for CN PQ P0478T
+
+Public Actions builds include the installer and log export menu. Build the two AAtoKombi JARs locally and run `python3 tools/offroad/package.py dist/local --with-aatokombi` to include Android Auto guidance and experimental Baidu CarLife turn prompts. The [AAtoKombi adaptation](tools/aatokombi/) follows [MrGame11's upstream project](https://github.com/MrGame11/mib-std2-AAtoKombi) under [CC BY-NC 4.0](tools/aatokombi/LICENSE.md) for noncommercial use. The Toolbox retains its [MIT license](LICENSE).
+
+Requires working projection and a compatible HMI and GAL receiver on `MST2_CN_VW_PQ_P0478T`. Tested offline only. CarLife arrows and road names depend on the phone and head unit delivering turn events. CarLife distance and full-screen maps are unavailable. Back up first and read the [build, installation and recovery guide](tools/aatokombi/README.md) before using `Customization → Navi → Enable AAtoKombi`. Export the CarLife log before rebooting.
+
 ## Compare installed drivers and JARs with stock firmware
 
 Extract the matching official update into `/stock` on the Toolbox SD. Open `Tools → Firmware_compare → Compare drivers and JARs`. The tool reads CPU module archives and writes reports to `/dump/firmware-diff/`. It runs separately from the HMI and needs no reboot. See the [SD layout, standalone option and scope](tools/firmware-diff/README.md). Tested offline with the CN PQ P0478T package.

@@ -31,7 +31,9 @@ jobs:
         run: python3 -B tools/offroad/build.py --ci
       - name: Verify the read-only firmware comparison and build standalone SD add-on
         run: python3 -B tools/firmware-diff/build_diff.py --ci --output dist
-      - name: Check manifests and build the SD card ZIP
+      - name: Test the AAtoKombi installer with synthetic inputs
+        run: python3 -B tools/aatokombi/build.py --ci
+      - name: Check manifests and build the base SD card ZIP without AAtoKombi binaries
         run: |
           cmp tools/offroad/toolbox.sh cpu/onlineservices/1/default/tsd/etc/persistence/esd/scripts/util_offroad.sh
           python3 tools/offroad/package.py dist
