@@ -9,6 +9,7 @@ from zipfile import ZipFile
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
+from firmware_paths import output_path
 from offroad.build import CPU, ESD, JAVA, MODULES, ROOT, legacy, put, sync_files
 from test_diff import check
 
@@ -54,10 +55,10 @@ if __name__ == "__main__":
     parser.add_argument("--ci", action="store_true", help="verify without proprietary firmware")
     parser.add_argument("--output", type=Path, default=HERE, help="standalone add-on output folder")
     args = parser.parse_args()
+    path = output_path(args.output / "PQ-Firmware-Diff.zip")
     with TemporaryDirectory(prefix="pq-diff-") as tmp:
         build(Path(tmp), args.ci)
     args.output.mkdir(parents=True, exist_ok=True)
-    path = args.output / "PQ-Firmware-Diff.zip"
     with ZipFile(path, "w") as addon:
         put(addon, "toolbox.sh", (ROOT / CPU / SCRIPT).read_bytes())
         put(addon, JAR.as_posix(), (ROOT / JAR).read_bytes())

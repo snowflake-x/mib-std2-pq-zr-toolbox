@@ -2,6 +2,8 @@
 /make_package.bat
 /make_package.sh
 /MIBSTD2_Toolbox-*.zip
+/MIBSTD2_Toolbox-*.zip.sha256
+.DS_Store
 
 # Custom stuff
 /custom/java/AAtoKombi.jar
@@ -21,8 +23,10 @@ cpu/onlineservices/1/default/hashes_calc.py
 # Local factory firmware archives and extracted files
 /MST2_*.7z
 firmware/
+/.firmware-work/
 /stock/
 /PQ-Firmware-Diff-*-SD.zip
 /tools/firmware-diff/PQ-Firmware-Diff.zip
 /dist/
 /.codex-attachments/
+/dump/bt-media/

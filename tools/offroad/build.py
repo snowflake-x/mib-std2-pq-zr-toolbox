@@ -10,13 +10,16 @@ from pathlib import Path
 import struct
 import re
 import subprocess
+import sys
 import tempfile
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[1]
-LAB = ROOT / "firmware/hmi-lab"
-MODULES = ROOT / "firmware/MST2_CN_VW_PQ_P0478T_3G0919360JM/modules"
+sys.path.insert(0, str(HERE.parent))
+from firmware_paths import FIRMWARE, ROOT, WORK
+
+LAB = WORK / "hmi-lab"
+MODULES = FIRMWARE / "MST2_CN_VW_PQ_P0478T_3G0919360JM/modules"
 CPU = Path("cpu/onlineservices/1/default")
 ESD = Path("tsd/etc/persistence/esd")
 JAVA = Path(os.environ.get("JAVA_HOME") or subprocess.check_output(
