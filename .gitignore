@@ -14,3 +14,5 @@ cpu/onlineservices/1/default/hashes_calc.py
 
 # Android bug reports
 /bugreport-*
+
+/原厂目录/
