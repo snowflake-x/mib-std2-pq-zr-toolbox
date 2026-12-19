@@ -25,7 +25,11 @@ $pqHmi = 'dist/climate-stock/PQ/tsd/tmp/hmi'
 $zrHmi = 'dist/climate-stock/ZR/tsd/tmp/hmi'
 python -B tools/climate/package.py $pqHmi $zrHmi dist/PQ-Climate-SD.zip
 python -B tools/climate/check_sd.py $pqHmi $zrHmi dist/PQ-Climate-SD.zip
+python -B tools/offroad/package.py dist --with-climate dist/PQ-Climate-SD.zip
+python -B tools/climate/check_sd.py $pqHmi $zrHmi dist/MIBSTD2_Toolbox-PQ-P0478T-Climate.zip
 ```
+
+修改 `tools/climate/toolbox.sh` 或主菜单源文件 `cpu/onlineservices/1/default/tsd/etc/persistence/esd/mibstd2-hmipatches.esd` 后，在上述第一条 Python 命令末尾加 `--sync-menu`，重新生成两个 GEM 目录的脚本和清单。提交前测试需在 Toolbox 打包命令加 `--local-menu`，默认使用 HEAD。集成包只加入空调资源，不放根目录切换脚本。
 
 在 P0478T 的 HsmTargetCarClimate.dsiCarAirConditionUpdateAirconViewOptionsRow1 中，第一排 configuration.setupButton 传给 setClimateECUhasMenuHK。AslTargetSystemGeneral 启动时从 SystemCommon 恢复 2110057。仅修改默认值可能随后被覆盖。插件沿用 ASLSystemAPIImpl 的运行时显示通知，未调用持久化 setter。空调服务可用性仍由 ClimateMainController 判断。
 

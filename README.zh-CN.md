@@ -12,6 +12,7 @@ Toolbox 适用于 TechniSat / Preh 的 MIB STD2 PQ、ZR。Delphi MIB2 STD 和 Ha
 
 | 文件 | 用途 |
 | --- | --- |
+| `MIBSTD2_Toolbox-PQ-P0478T-Climate.zip` | [本地构建](tools/climate/README.md)的完整空调实验包。通过 [HMI patches](tools/climate/SD.md) 安装、卸载和查状态。Actions 基础包不含空调资源 |
 | `MIBSTD2_Toolbox-PQ-P0478T.zip` | Actions 基础包，含[固件比对](#原厂固件比对)和[功率记录器](#越野仪表与功率监视器记录) |
 | `PQ-Firmware-Diff.zip` | 已装 Toolbox，只想比对文件。另备同版本的原厂升级包 |
 | [PQ-Offroad-P0478T.zip](tools/offroad/PQ-Offroad-P0478T.zip) | 已装 Toolbox，只想录功率、增压和转角 |
