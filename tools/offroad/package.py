@@ -12,7 +12,7 @@ import tarfile
 from zipfile import ZipFile, ZipInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from firmware_paths import ROOT, output_path
+from common.firmware_paths import ROOT, output_path
 
 DIRECTORY = "cpu/onlineservices/1/default/"
 ESD = "tsd/etc/persistence/esd/"

@@ -8,7 +8,9 @@ import runpy
 import subprocess
 import sys
 import zipfile
-from firmware_paths import FIRMWARE, WORK, output_path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from common.firmware_paths import FIRMWARE, WORK, output_path
 
 parser = argparse.ArgumentParser(description=__doc__)
 mode = parser.add_mutually_exclusive_group()
@@ -28,7 +30,7 @@ if not player and any(v is not None and v is not False for v in
                       (args.cover,args.demo,args.lrc,args.title,args.artist,args.album,args.duration,args.at)):
     parser.error('Media options require --bluetooth or --preview')
 
-root = Path(__file__).resolve().parents[1]
+here = Path(__file__).resolve().parent
 lab = output_path(WORK / 'hmi-lab')
 src = next(FIRMWARE.glob('MST2_CN_VW_PQ_P0478T_*/modules/cpu_hmipq_*/tsd/tmp/hmi'))
 run = output_path(lab / 'runtime')
@@ -75,7 +77,7 @@ if bridge or player:
     classes = output_path(lab / 'classes')
     classes.mkdir(exist_ok=True)
     subprocess.run([str(java.with_name('javac')), '-proc:none', '-cp', os.pathsep.join(map(str, jars)),
-                    '-d', str(classes), *map(str, (root / 'tools/hmi').glob('*.java'))], check=True)
+                    '-d', str(classes), *map(str, here.glob('*.java'))], check=True)
     jars.insert(0, classes)
 if bridge:
     config = (src / 'HMI/config/bundles.properties').read_text(encoding='latin1')
@@ -108,7 +110,7 @@ if player:
     def prepare_lyrics(path, name):
         if path is None:
             return '-'
-        parse = runpy.run_path(str(root / 'tools/bt-media-preview.py'))['read_lyrics']
+        parse = runpy.run_path(str(here.parent / 'media/bt-media-preview.py'))['read_lyrics']
         try:
             times, words = parse(path.read_text(encoding='utf-8-sig'))
         except (OSError, ValueError) as exc:
@@ -116,7 +118,7 @@ if player:
         (run / name).write_text(''.join(f'{ms}\t{line}\n' for ms,line in zip(times,words)), encoding='utf-8')
         return name
 
-    samples = root / 'tools/hmi'
+    samples = here
     cmd.extend(['demo' if args.demo else 'plain', 'cover' if args.cover else '-',
                 prepare_lyrics(args.lrc or (samples / 'coast.lrc' if args.demo else None), 'first.tsv'),
                 prepare_lyrics(samples / 'moon.lrc' if args.demo else None, 'second.tsv'),

@@ -9,7 +9,7 @@ from zipfile import ZipFile
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-from firmware_paths import output_path
+from common.firmware_paths import output_path
 from offroad.build import CPU, ESD, JAVA, MODULES, ROOT, legacy, put, sync_files
 from test_diff import check
 

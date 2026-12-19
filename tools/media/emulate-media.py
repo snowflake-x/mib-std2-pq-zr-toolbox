@@ -1,7 +1,10 @@
 """P0478T ARM cover-field probe. No QNX boot, image decoding or HMI."""
 import hashlib
+from pathlib import Path
 import sys
-from firmware_paths import FIRMWARE, WORK
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from common.firmware_paths import FIRMWARE, WORK
 
 sys.path.insert(0, str(WORK / "emulator-deps"))
 from unicorn import Uc, UC_ARCH_ARM, UC_MODE_ARM, UC_HOOK_CODE

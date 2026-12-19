@@ -16,7 +16,7 @@ from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-from firmware_paths import FIRMWARE, ROOT, WORK
+from common.firmware_paths import FIRMWARE, ROOT, WORK
 
 LAB = WORK / "hmi-lab"
 MODULES = FIRMWARE / "MST2_CN_VW_PQ_P0478T_3G0919360JM/modules"

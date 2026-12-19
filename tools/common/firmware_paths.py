@@ -1,7 +1,7 @@
 """Separate read-only local firmware from derived build and analysis files."""
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 FIRMWARE = ROOT / "firmware"
 
 

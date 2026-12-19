@@ -1,8 +1,11 @@
 """Convert each original skin3 view independently, retaining a view-to-class index."""
 from io import BytesIO
-from firmware_paths import FIRMWARE, WORK, output_path
+from pathlib import Path
 import sys
 from zipfile import ZipFile
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from common.firmware_paths import FIRMWARE, WORK, output_path
 
 lab = output_path(WORK / 'hmi-lab')
 sys.path[:0] = [str(lab / 'jxe2jar'), str(WORK / 'emulator-deps')]

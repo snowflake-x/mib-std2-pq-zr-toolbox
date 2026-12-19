@@ -4,7 +4,9 @@ import sys
 import zipfile
 from pathlib import Path
 
-from firmware_paths import FIRMWARE, WORK, output_path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from common.firmware_paths import FIRMWARE, WORK, output_path
 sys.path.insert(0, str(WORK / 'emulator-deps'))
 import lzokay
 
