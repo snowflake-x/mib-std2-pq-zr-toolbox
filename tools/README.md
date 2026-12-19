@@ -14,7 +14,6 @@
 
 | 目录 | 用途 |
 | --- | --- |
-| [hmi](hmi/README.md) | 提取 HMI、转换视图、预览蓝牙播放界面 |
 | [media](media/README.md) | 回放蓝牙日志与歌词、分析封面字段 |
 | [common](common/README.md) | 共享固件路径和输出目录检查 |
 | [mcf](mcf/) | 提取和重新打包皮肤图片库 `images.mcf` |

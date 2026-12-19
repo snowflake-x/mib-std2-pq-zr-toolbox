@@ -58,7 +58,7 @@ MIB STD2 Toolbox 在车机的绿色工程菜单（GEM）中增加 `MIBSTD2_Toolb
 | [越野记录器](tools/offroad/) | 记录车辆数据和功率监视器的显示值 |
 | [AAtoKombi](tools/aatokombi/) | 在仪表上显示手机导航的转向提示 |
 | [PQ 空调菜单](tools/climate/) | 为 PQ 主机适配空调界面，处于实验阶段 |
-| [电脑端工具](tools/#电脑端工具) | 处理皮肤、启动画面及 HMI 资源 |
+| [电脑端工具](tools/#电脑端工具) | 处理皮肤和启动画面，分析蓝牙媒体日志 |
 
 ## 本地构建
 

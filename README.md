@@ -42,7 +42,7 @@ The [plugin directory](tools/) lists supported versions, installation guides, bu
 | [Offroad logger](tools/offroad/) | Record vehicle data and values shown by the power monitor |
 | [AAtoKombi](tools/aatokombi/) | Display navigation prompts in the instrument cluster |
 | [PQ Climate](tools/climate/) | Experimental climate control interface for PQ |
-| [Desktop tools](tools/#电脑端工具) | Work with skins, startup graphics and HMI resources |
+| [Desktop tools](tools/#电脑端工具) | Work with skins, startup graphics and Bluetooth media logs |
 
 ## Build from source
 
