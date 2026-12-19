@@ -176,6 +176,8 @@ flowchart TD
 
 ### 选择工具箱语言
 
+在 GitHub 的 **Actions → Build Toolbox SD package → Run workflow** 中选择分支，将 **工具箱语言** 设为 `zh-CN`（简体中文）或 `en`（英文，默认），运行后在 **Artifacts** 下载带语言标识的产物。解压产物后使用其中的 `MIBSTD2_Toolbox-*.zip` 制作安装卡。手动构建不发布 Release，推送和标签构建沿用原英文包。
+
 在仓库根目录运行以下任一命令。每次只生成所选语言的安装包和对应的 SHA-256 校验文件。
 
 ```sh
