@@ -66,6 +66,15 @@ if [ ! -f "$HOOK_SH" ] || [ ! -f "$AKB_UTIL" ]; then
 fi
 . $AKB_UTIL
 
+if [ "$AKB_NATIVE" = 1 ]; then
+	akb_native_activate
+	exit $?
+fi
+if [ -f "$AKB_SAL_BU" ]; then
+	echo "CarLife SAL is installed. Use the native entry or Disable AAtoKombi first."
+	exit 1
+fi
+
 if [ -f "$PQ_HELPER" ]; then
 	trap 'rm -f "$AKB_PQ_GAL"' EXIT
 	akb_prepare_pq || exit 1
@@ -114,18 +123,13 @@ if [ -z "$DST_SZ" ] || [ "$SRC_SZ" != "$DST_SZ" ]; then
 fi
 echo "GAL receiver patched and verified (size $DST_SZ)."
 
-# --- 3) reset hook FIRST (safety net goes in before the risky patches) ---
-if ! grep -q 'check_reset.sh' ${HMI_SH}; then
-	if [ ! -f $BU ]; then
-		echo "Backup $HMI_SH"
-		cp $HMI_SH $BU 2>&1
-		. /tsd/etc/persistence/esd/scripts/util_backup.sh
-	fi
-	echo "Adding reset hook to $HMI_SH"
-	sed -i "1a\ksh $HOOK_SH &" $HMI_SH
-	echo "Reset hook installed."
-else
-	echo "Reset hook already present in $HMI_SH."
+# Preserve the original shared HMI backup, including the user's SD copy.
+if [ ! -f "$BU" ]; then
+	cp "$HMI_SH" "$BU" && cmp "$HMI_SH" "$BU" || {
+		. /tsd/etc/persistence/esd/scripts/util_mount_ro.sh
+		exit 1
+	}
+	. /tsd/etc/persistence/esd/scripts/util_backup.sh
 fi
 
 # --- 4) optional: DisplayManager hook (Android Auto map on the cluster). A failure here leaves
@@ -156,19 +160,11 @@ else
 	echo "Not on SD (custom/greenmenu/aatokombi*.esd) - skipped, a menu already on the unit stays."
 fi
 
-# --- 6) only now patch runHMI.sh bootclasspath (so a failure above never leaves a dangling bootclasspath) ---
-if ! grep -q '$BOOTCLASSPATH -Xbootclasspath/p:$MIBJAR/AAtoKombi.jar' ${HMI_SH}; then
-	if [ ! -f $BU ]; then
-		echo "Backup $HMI_SH"
-		cp $HMI_SH $BU 2>&1
-		# Make backup to SD
-		. /tsd/etc/persistence/esd/scripts/util_backup.sh
-	fi
-	echo "Patching $HMI_SH to load $JAR via bootclasspath"
-	sed -i '/^BOOTCLASSPATH="\$BOOTCLASSPATH/!s/\(^BOOTCLASSPATH=.*$\)/\1\nBOOTCLASSPATH="$BOOTCLASSPATH -Xbootclasspath\/p:$MIBJAR\/AAtoKombi.jar"/' $HMI_SH
-	echo "$HMI_SH is patched."
-else
-	echo "$HMI_SH is already patched."
+# --- 6) install the launcher only after checking both entries ---
+if ! akb_make_boot "$HMI_SH.akbnew" || ! mv -f "$HMI_SH.akbnew" "$HMI_SH"; then
+	echo "ERROR: could not install the AAtoKombi launcher."
+	. /tsd/etc/persistence/esd/scripts/util_mount_ro.sh
+	exit 1
 fi
 
 # Mount system partition read/only

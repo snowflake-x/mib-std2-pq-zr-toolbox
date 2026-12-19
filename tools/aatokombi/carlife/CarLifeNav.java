@@ -2,6 +2,7 @@ package de.vw.mib.bap.mqbab2.navsd.functions;
 
 import de.vw.mib.asl.internal.carlife.CarlifeHSMTarget;
 import de.vw.mib.asl.internal.carlife.common.CarLifeGlobalProperties;
+import de.vw.mib.asl.internal.car.dm.DeviceManager;
 import java.io.File;
 import java.io.FileOutputStream;
 import org.dsi.ifc.carlife.*;
@@ -20,20 +21,25 @@ public final class CarLifeNav implements DSICarlifeListener {
     private final CarLifeGlobalProperties properties;
     private DSICarlife service;
     private volatile Turn turn;
+    private final CarLifeReceiver receiver = new CarLifeReceiver();
     private boolean connected;
     private int owner = -1;
     private long reportAt;
     private volatile int callbacks;
+    private Turn distanceTurn;
+    private long retryDistance;
+    private volatile boolean distanceSent;
 
     static final class Turn {
         final String road;
-        final int side, event;
+        final int side, event, meters;
         final long received = System.currentTimeMillis();
 
-        Turn(String road, int side, int event) {
+        Turn(String road, int side, int event, int meters) {
             this.road = road;
             this.side = side;
             this.event = event;
+            this.meters = meters;
         }
     }
 
@@ -57,18 +63,73 @@ public final class CarLifeNav implements DSICarlifeListener {
     }
 
     boolean route(AANavReader reader, DSICarlife dsi, boolean online, int navigationOwner, long now) {
-        if (service != dsi) subscribe(dsi);
-        boolean guiding = online && navigationOwner == DSICarlife.APPLICATIONOWNER_DEVICE;
+        return route(reader, dsi, online, navigationOwner, now,
+                properties != null && properties.isHmiRouteGuidanceActive());
+    }
+
+    boolean route(AANavReader reader, DSICarlife dsi, boolean online, int navigationOwner,
+                  long now, boolean builtIn) {
+        int stopped = online && !builtIn && navigationOwner == DSICarlife.APPLICATIONOWNER_DEVICE
+                ? standstill() : -1;
+        return route(reader, dsi, online, navigationOwner, now, builtIn, stopped);
+    }
+
+    private int standstill() {
+        // P0478T DeviceManager.getDefaultTargetId(). Read the existing target
+        // only. No new service or subscription, no changes to vehicle state.
+        if (target == null) return -1;
+        try {
+            Object device = target.getEventDispatcher().getTarget(1200023);
+            if (device instanceof DeviceManager) return ((DeviceManager)device).getStandstill();
+        } catch (Throwable unavailable) {
+            // An unavailable car service cannot grant a standstill hold.
+        }
+        return -1;
+    }
+
+    boolean route(AANavReader reader, DSICarlife dsi, boolean online, int navigationOwner,
+                  long now, boolean builtIn, int stopped) {
+        if (service != dsi) {
+            receiver.close();
+            subscribe(dsi);
+        }
+        if (online || connected) receiver.diagnostics(online != connected || now >= reportAt);
+        boolean allowed = online && dsi != null && !builtIn
+                && (navigationOwner == DSICarlife.APPLICATIONOWNER_DEVICE
+                    || navigationOwner == DSICarlife.APPLICATIONOWNER_UNKNOWN);
+        boolean guiding = allowed && navigationOwner == DSICarlife.APPLICATIONOWNER_DEVICE;
+        if (!allowed || (owner == DSICarlife.APPLICATIONOWNER_DEVICE && !guiding)) receiver.close();
+        Turn nativeTurn = allowed ? receiver.poll(now, navigationOwner, stopped == 1) : null;
         if (online != connected || navigationOwner != owner || (online && now >= reportAt)) {
             connected = online;
             owner = navigationOwner;
             log("state connected=" + online + " owner=" + owner + " dsi=" + (dsi != null)
-                    + " callbacks=" + callbacks + " turn=" + (turn != null)
+                    + " callbacks=" + callbacks + " turn=" + (turn != null || nativeTurn != null)
+                    + " registered=" + CarLifeReceiver.registered()
+                    + " native=" + receiver.hasInput() + " builtIn=" + builtIn + " standstill=" + stopped
                     + " pqNav=" + de.vw.mib.bap.mqbpq.navsd.functions.ManeuverDescriptor.isActive()
                     + " pqMedia=" + de.vw.mib.bap.mqbpq.audiosd.functions.CurrentStationInfo.isActive()
                     + " mqbNav=" + ManeuverDescriptor.isActive()
                     + " mqbMedia=" + de.vw.mib.bap.mqbab2.audiosd.functions.CurrentStationInfo.isActive());
             reportAt = now + 15000L;
+        }
+        if (nativeTurn != distanceTurn) {
+            distanceTurn = nativeTurn;
+            distanceSent = false;
+            retryDistance = nativeTurn == null ? 0 : now + 900L;
+        }
+        if (receiver.hasInput()) {
+            turn = null;  // don't resurrect a queued DSI turn after a native stop
+            boolean handled = reader.routeCarLife(online, nativeTurn);
+            // A new route can precede BAP initialization. Retry only the
+            // distance property once, without republishing the arrow or road.
+            if (nativeTurn != null && retryDistance != 0 && now >= retryDistance) {
+                retryDistance = 0;
+                if (!distanceSent && NavState.ACTIVE
+                        && de.vw.mib.bap.mqbpq.navsd.functions.ManeuverDescriptor.isActive())
+                    de.vw.mib.bap.mqbpq.navsd.functions.DistanceToNextManeuver.poke();
+            }
+            return handled;
         }
         Turn latest = turn;
         if (latest != null && (!guiding || dsi == null || now - latest.received > 90000L)) {
@@ -112,10 +173,15 @@ public final class CarLifeNav implements DSICarlifeListener {
             log("ignore invalid or unsupported turn");
             return;
         }
-        String street = length == 0 ? "" : road.substring(0, Math.min(length, 48))
-                .replace('\n', ' ').replace('\r', ' ').trim();
         int mapped = event == DSICarlife.NAVIGATIONTURNEVENT_DESTINATION ? 17 : event;
-        turn = new Turn(street, side, mapped);
+        turn = new Turn(street(road), side, mapped, 0);
+    }
+
+    static String street(String road) {
+        if (road == null) return "";
+        int end = Math.min(road.length(), 48);
+        if (end > 0 && (road.charAt(end - 1) & 0xfc00) == 0xd800) end--;
+        return road.substring(0, end).replace('\n', ' ').replace('\r', ' ').replace('\0', ' ').trim();
     }
 
     private static boolean supported(int side, int event) {
@@ -133,6 +199,14 @@ public final class CarLifeNav implements DSICarlifeListener {
     public static void bapFailure(String function, Throwable failure) {
         if (current != null && current.connected)
             log("BAP failed " + function + " " + failure.getClass().getName());
+    }
+
+    public static void pqDistance(int meters, int value, int unit, int bar, boolean accepted) {
+        CarLifeNav nav = current;
+        if (nav == null || !nav.connected || nav.distanceTurn == null) return;
+        if (accepted && nav.distanceTurn.meters == meters) nav.distanceSent = true;
+        log("pq distance fid=18 meters=" + meters + " value=" + value + " unit=" + unit
+                + " bar=" + bar + " accepted=" + accepted);
     }
 
     static synchronized void log(String message) {

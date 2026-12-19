@@ -18,13 +18,40 @@ echo
 # Mount system partition read/write (util_mount is self-contained; no SD required)
 . /tsd/etc/persistence/esd/scripts/util_mount.sh
 
+if [ -f /tsd/bin/sal/tsd.mibstd2.sal.main.aatokombi.bak ]; then
+	if [ ! -s "$GAL_BU" ]; then
+		echo "Aborted. Missing original GAL. Kept the SAL backup and plugin."
+		. /tsd/etc/persistence/esd/scripts/util_mount_ro.sh
+		exit 1
+	fi
+	if ! [ -f "$AKB_UTIL" ] || ! . "$AKB_UTIL" || ! akb_restore_carlife; then
+		echo "Aborted. Cannot verify or restore SAL. Kept the backup and plugin."
+		. /tsd/etc/persistence/esd/scripts/util_mount_ro.sh
+		exit 1
+	fi
+fi
+
 echo -ne "-- Removing AAtoKombi...\n"
-# Surgically delete ONLY our own line. We deliberately do NOT restore the shared
-# /tsd/hmi/runHMI.sh.bak backup, so other mods that patch runHMI.sh (e.g. navignore)
-# and their restore point stay intact. Removing only our line returns runHMI.sh to its
-# pre-AAtoKombi state regardless of what else is installed.
+# Remove the shared reset hook only if this undoes exactly the two insertions
+# in the original launcher. Other patches can still rely on the reset hook.
+akb_remove_boot() {
+	if [ -s "$HMI_SH.bak" ] &&
+	   awk -v hook='ksh /tsd/etc/persistence/esd/scripts/check_reset.sh &' \
+		'$0 != hook && !/AAtoKombi[.]jar/ {print}' "$HMI_SH" > "$HMI_SH.akbnew" &&
+	   cmp "$HMI_SH.akbnew" "$HMI_SH.bak" >/dev/null 2>&1; then
+		echo "Launcher matches the pre-install backup."
+		return 0
+	fi
+	sed '/AAtoKombi[.]jar/d' "$HMI_SH" > "$HMI_SH.akbnew"
+}
 if grep -q 'AAtoKombi.jar' ${HMI_SH} 2>/dev/null; then
-	sed -i '/AAtoKombi.jar/d' $HMI_SH
+	akb_remove_boot && [ -s "$HMI_SH.akbnew" ] &&
+		ksh -n "$HMI_SH.akbnew" && chmod 755 "$HMI_SH.akbnew" &&
+		mv -f "$HMI_SH.akbnew" "$HMI_SH" || {
+		echo "Aborted. Could not update the HMI launcher."
+		. /tsd/etc/persistence/esd/scripts/util_mount_ro.sh
+		exit 1
+	}
 	echo "Removed AAtoKombi bootclasspath entry from $HMI_SH."
 else
 	echo "$HMI_SH has no AAtoKombi entry."
@@ -37,16 +64,13 @@ fi
 
 # --- restore the stock GAL receiver library; only drop the backup once the restore verifies ---
 if [ -f "$GAL_BU" ]; then
-	cp -f $GAL_BU $GAL_DIR/$GAL 2>&1
-	chmod a+rx $GAL_DIR/$GAL
-	BAK_SZ=$(ls -la $GAL_BU 2>/dev/null | awk '{print $5}' 2>/dev/null)
-	NEW_SZ=$(ls -la $GAL_DIR/$GAL 2>/dev/null | awk '{print $5}' 2>/dev/null)
-	if [ -n "$NEW_SZ" ] && [ "$BAK_SZ" = "$NEW_SZ" ]; then
-		rm -f $GAL_BU
+	if [ -s "$GAL_BU" ] && chmod a+rx "$GAL_BU" && mv -f "$GAL_BU" "$GAL_DIR/$GAL"; then
 		echo "Restored original GAL receiver library."
 	else
-		echo "WARNING: GAL restore did NOT verify (backup=$BAK_SZ live=$NEW_SZ)."
+		echo "WARNING: GAL restore failed."
 		echo "Keeping the backup ($GAL_BU) so you can retry Disable. The unit may still be patched."
+		. /tsd/etc/persistence/esd/scripts/util_mount_ro.sh
+		exit 1
 	fi
 else
 	echo "GAL receiver library was not patched (nothing to restore)."

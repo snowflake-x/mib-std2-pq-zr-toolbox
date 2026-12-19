@@ -83,6 +83,10 @@ script
 	label 	"Enable AAtoKombi"
 
 script
+	value 	sys 1 0x0100 "/tsd/etc/persistence/esd/scripts/activate_carlife.sh"
+	label 	"Enable AAtoKombi + native CarLife (CN PQ 0478, replaces SAL)"
+
+script
 	value 	sys 1 0x0100 "/tsd/etc/persistence/esd/scripts/deactivate_aatokombi.sh"
 	label 	"Disable AAtoKombi"
 

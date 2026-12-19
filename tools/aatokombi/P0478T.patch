@@ -87,11 +87,11 @@ index b0b4c2f..cb1c061 100644
 +        cleared = false;
 +        carLifeMedia = !nav;
 +        if (nav) {
-+            publishNavsd(turn.event, turn.side, 0, 0, turn.road, 0, 0);
++            publishNavsd(turn.event, turn.side, 0, 0, turn.road, turn.meters, 0);
 +            CarLifeNav.log("publish " + (pqNav ? "pqNav" : "mqbNav")
 +                    + " element=" + NavState.mainElement + " direction=" + NavState.direction);
 +        } else {
-+            publishMedia(turn.event, turn.side, 0, turn.road, 0, null);
++            publishMedia(turn.event, turn.side, 0, turn.road, turn.meters, null);
 +            CarLifeNav.log("publish " + (pqMedia ? "pqMedia" : CurrentStationInfo.isActive() ? "mqbMedia" : "mediaPending")
 +                    + " event=" + turn.event + " side=" + turn.side);
 +        }
@@ -194,3 +194,25 @@ index 6fd55b5..5adb4fe 100644
 +                de.vw.mib.bap.mqbab2.navsd.functions.CarLifeNav.bapFailure("TurnToInfo", failure);
 +            }
 +        }
+diff --git a/jar/src/de/vw/mib/bap/mqbpq/navsd/functions/DistanceToNextManeuver.java b/jar/src/de/vw/mib/bap/mqbpq/navsd/functions/DistanceToNextManeuver.java
+--- a/jar/src/de/vw/mib/bap/mqbpq/navsd/functions/DistanceToNextManeuver.java
++++ b/jar/src/de/vw/mib/bap/mqbpq/navsd/functions/DistanceToNextManeuver.java
+@@ -10,0 +11 @@
++import de.vw.mib.bap.mqbab2.navsd.functions.CarLifeNav;
+@@ -28 +29,6 @@
+-        if (i != null) { try { i.process(-1); } catch (Throwable t) {} }
++        if (i == null) {
++            if (NavState.ACTIVE) CarLifeNav.pqDistance(NavState.distanceMeters, -1, -1, -1, false);
++            return;
++        }
++        try { i.process(-1); }
++        catch (Throwable failure) { CarLifeNav.bapFailure("DistanceToNextManeuver", failure); }
+@@ -150 +156,7 @@
+-        this.getDelegate().getPropertyListener((BAPFunctionController)this).statusProperty((BAPEntity)distanceToNextManeuver_Status, (Property)this);
++        // The listener may recycle the entity. Record the data before handing it over.
++        int distance = distanceToNextManeuver_Status.distanceToNextManeuver.distance;
++        int unit = distanceToNextManeuver_Status.distanceToNextManeuver.unit;
++        int bar = distanceToNextManeuver_Status.bargraphInfo.bargraphOnOff;
++        boolean accepted = this.getDelegate().getPropertyListener((BAPFunctionController)this)
++                .statusProperty((BAPEntity)distanceToNextManeuver_Status, (Property)this);
++        if (NavState.ACTIVE) CarLifeNav.pqDistance(NavState.distanceMeters, distance, unit, bar, accepted);

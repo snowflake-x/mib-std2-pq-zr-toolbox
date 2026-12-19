@@ -25,6 +25,10 @@ AKB_CPU=/tsd/etc/system/cpu.conf
 AKB_VAR=/tsd/var/aatokombi
 AKB_ESD=/tsd/etc/persistence/esd
 AKB_PQ_GAL=/dev/shmem/aatokombi-pq.so
+AKB_SAL=/tsd/bin/sal/tsd.mibstd2.sal.main
+AKB_SAL_BU=$AKB_SAL.aatokombi.bak
+AKB_GUARD=$AKB_SAL.aatokombi.jar
+AKB_PQ_SAL=/dev/shmem/aatokombi-pq.sal
 
 akb_prepare_pq() {
 	typeset STOCK=$GAL_DIR/$GAL
@@ -37,12 +41,45 @@ akb_prepare_pq() {
 		return 1
 	fi
 	[ ! -f "$GAL_BU" ] || STOCK=$GAL_BU
+	set --
+	if [ "$AKB_NATIVE" = 1 ]; then
+		typeset SAL_SRC=$AKB_SAL
+		[ ! -f "$AKB_SAL_BU" ] || SAL_SRC=$AKB_SAL_BU
+		set -- "$SAL_SRC" "$AKB_SAL" "$AKB_PQ_SAL"
+	fi
 	LD_LIBRARY_PATH=/j9/bin:/proc/boot:${LD_LIBRARY_PATH} on -p 8 /j9/bin/j9 -jcl:foun11 \
-		-Xms2m -Xmx12m -Djava.home=/j9 -cp "$PQ_HELPER" pq.aatokombi.Prepare \
-		/tsd/hmi/ifs/MIBHMI.jxe "$JAR_SRC" "$STOCK" "$AKB_PQ_GAL" || {
+		-Xms2m -Xmx20m -Djava.home=/j9 -cp "$PQ_HELPER" pq.aatokombi.Prepare \
+		/tsd/hmi/ifs/MIBHMI.jxe "$JAR_SRC" "$STOCK" "$AKB_PQ_GAL" "$@" || {
 		echo "Aborted. Could not prepare CN PQ AAtoKombi. No system files changed."
 		return 1
 	}
+}
+
+akb_make_boot() {
+	# Preserve all other bootclasspath entries and insert the reset hook only once.
+	awk -v hook="$HOOK_SH" '
+		{print}
+		NR == 1 && !reset {print "ksh " hook " &"}
+		/^BOOTCLASSPATH=/ && !added && !installed {
+			print "BOOTCLASSPATH=\"$BOOTCLASSPATH -Xbootclasspath/p:$MIBJAR/AAtoKombi.jar\""
+			added=1
+		}
+		END {if (!installed && !added) exit 1}
+	' installed="$(grep -c 'AAtoKombi[.]jar' "$HMI_SH")" reset="$(grep -c 'check_reset.sh' "$HMI_SH")" "$HMI_SH" > "$1" &&
+	grep -q 'check_reset.sh' "$1" &&
+	grep -q 'AAtoKombi.jar' "$1" &&
+	ksh -n "$1" && chmod 755 "$1"
+}
+
+akb_restore_carlife() {
+	[ -f "$AKB_SAL_BU" ] || return 0
+	# A firmware update or a damaged backup must never be overwritten blindly.
+	[ -s "$AKB_GUARD" ] && LD_LIBRARY_PATH=/j9/bin:/proc/boot:${LD_LIBRARY_PATH} \
+		on -p 8 /j9/bin/j9 -jcl:foun11 -Xms2m -Xmx12m -Djava.home=/j9 \
+		-cp "$AKB_GUARD" pq.aatokombi.Prepare --check-sal "$AKB_SAL_BU" "$AKB_SAL" || return 1
+	chmod 755 "$AKB_SAL_BU" && mv -f "$AKB_SAL_BU" "$AKB_SAL" || return 1
+	rm -f "$AKB_GUARD" /dev/shmem/carlife_nav /dev/shmem/carlife_nav.ready
+	echo "Restored original CarLife SAL."
 }
 
 # File size, empty when the file is missing. awk's stderr is dropped: in the Green Engineering
