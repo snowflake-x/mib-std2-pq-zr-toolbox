@@ -1,5 +1,7 @@
 # P0478T PQ 空调界面
 
+安装及还原请看 [SD 卡实验版](SD.md)。以下命令在仓库根目录执行。需要 Python 3.9 以上、Pillow、JDK 21 和原厂 J9 Foundation 类库，测试还要用 Git Bash 或 ksh。SD 生成器只带默认车型一套增量图。可在打包命令末尾加入 `--pictures ./空调改图`，只放 img_517.png 到 img_548.png 中要替换的文件。
+
 ## 准备固件
 
 PQ 和 ZR 都有空调通信及弹窗接口。PQ 的 skin0 没有空调图片映射，ZR 有 736 条映射，对应 376 张不同图片。两套 HMI 分别有 0 和 13 个 climate.clm。插件保留 PQ 通信程序，只取默认大众座舱所需资源。
@@ -15,6 +17,17 @@ foreach ($v in 'PQ','ZR') {
         ForEach-Object { tar -xf $_.FullName -C $dest --exclude='*.so*' }
 }
 ```
+
+## SD 卡构建与测试
+
+```powershell
+$pqHmi = 'dist/climate-stock/PQ/tsd/tmp/hmi'
+$zrHmi = 'dist/climate-stock/ZR/tsd/tmp/hmi'
+python -B tools/climate/package.py $pqHmi $zrHmi dist/PQ-Climate-SD.zip
+python -B tools/climate/check_sd.py $pqHmi $zrHmi dist/PQ-Climate-SD.zip
+```
+
+在 P0478T 的 HsmTargetCarClimate.dsiCarAirConditionUpdateAirconViewOptionsRow1 中，第一排 configuration.setupButton 传给 setClimateECUhasMenuHK。AslTargetSystemGeneral 启动时从 SystemCommon 恢复 2110057。仅修改默认值可能随后被覆盖。插件沿用 ASLSystemAPIImpl 的运行时显示通知，未调用持久化 setter。空调服务可用性仍由 ClimateMainController 判断。
 
 ## 离线资源包
 

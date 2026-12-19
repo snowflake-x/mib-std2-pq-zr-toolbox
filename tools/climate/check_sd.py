@@ -1,0 +1,173 @@
+"""Run the packaged script against temporary copies of PQ and ZR firmware files."""
+from pathlib import Path
+import os
+import re
+import shutil
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+from zipfile import ZipFile
+
+import build
+
+
+def main():
+    pq, zr, package = map(Path, sys.argv[1:])
+    for case in ("pq", "edited", "zr", "failure", "unknown"):
+        with TemporaryDirectory() as tmp:
+            exercise(Path(tmp), zr if case == "zr" else pq, package, case)
+        print(case, "passed")
+
+
+def exercise(root, hmi, package, case):
+    sd = root / "mp000"
+    with ZipFile(package) as z:
+        assert z.testzip() is None
+        z.extractall(sd)
+    if case == "pq":
+        check_menu(root, sd, hmi)
+    unit = root / "unit/hmi"
+    skin = unit / "Resources/skin0"
+    skin.mkdir(parents=True)
+    (unit / "HMI/config").mkdir(parents=True)
+    for name in ("runHMI.sh", "HMI/config/bundles.properties",
+                 "Resources/skin0/images.mcf", "Resources/skin0/imageidmap.res"):
+        shutil.copy(hmi / name, unit / name)
+    vault = root / "unit/var/persistence/.persistence.vault"
+    vault.parent.mkdir(parents=True)
+    vault.write_text("46924065 401 25 MST2_CN_VW_PQ_P0478T\n")
+    if case == "edited":
+        records = build.decode_mcf((skin / "images.mcf").read_bytes())
+        build.pixels(records[505]).save(root / "img_504.png")
+        build.replace_images(records, root)
+        (skin / "images.mcf").write_bytes(build.encode_mcf(records))
+    if case == "unknown":
+        (skin / "imageidmap.res").write_bytes(b"unknown")
+    original = snapshot(unit)
+    script = (sd / "toolbox.sh").read_text().replace("/tsd/", "./unit/").replace("/media/mp00", "./mp00")
+    script = re.sub(r"mount -t qnx6 -o remount,(\w+) /dev/hd0t177 /", r"echo \1 >> mounts", script)
+    script = script.replace("\n        sync\n", "\n        :\n")
+    script = re.sub(r"on -p 8 /j9/bin/j9 .*? -cp ", "java -Xverify:all -Xmx12m -cp ", script, flags=re.S)
+    if case == "failure":
+        script = script.replace('mv "$localdir/newmap" "$skin/imageidmap.res"', "false")
+    assert "/dev/hd" not in script and "/tsd/" not in script and "mount -t" not in script
+    (sd / "toolbox.sh").write_bytes(script.encode())
+    shell = shutil.which("ksh") or shutil.which("sh")
+    if not shell:
+        shell = Path(shutil.which("git")).parents[1] / "bin/sh.exe"
+
+    def run(expected):
+        result = subprocess.run([shell, "-c", 'i=./mp000; . "$i/toolbox.sh" & wait $!'],
+                                cwd=root, text=True, capture_output=True, timeout=45)
+        assert expected in result.stdout, (result.stdout, result.stderr)
+        if expected != "FAILED" and expected != "Rolling back":
+            assert result.returncode == 0, result.stderr
+
+    if case == "unknown":
+        run("FAILED")
+        assert not (root / "mounts").exists()
+    elif case == "failure":
+        run("Rolling back")
+    else:
+        run("INSTALLED")
+        backup, = (sd / "backup/PQClimate").iterdir()
+        for name, data in original.items():
+            if name == "runHMI.sh" or (case != "zr" and name.startswith("Resources/")):
+                assert (backup / Path(name).name).read_bytes() == data
+                assert (unit / ".pq-climate" / Path(name).name).read_bytes() == data
+        subprocess.run([shell, "-n", unit / "runHMI.sh"], check=True)
+        check_boot(shell, root, unit)
+        assert b"PQ-CLIMATE" in (unit / "runHMI.sh").read_bytes()
+        assert b",78,15" in (unit / ".pq-climate/bundles.properties").read_bytes()
+        if case != "zr":
+            merged = build.decode_mcf((skin / "images.mcf").read_bytes())
+            assert len(merged) == 549
+            assert merged[:517] == build.decode_mcf(original["Resources/skin0/images.mcf"])
+            paths = build.decode_map((skin / "imageidmap.res").read_bytes())
+            assert paths["0203010600/Climate/climate_bg.png"] == 549
+            assert len(list(skin.rglob("*.clm"))) == 17
+            assert len(list(skin.rglob("*.gca"))) == 34
+        else:
+            assert (skin / "images.mcf").read_bytes() == original["Resources/skin0/images.mcf"]
+        installed = (skin / "images.mcf").read_bytes()
+        run("RESTORED")
+        if case != "zr":
+            removed, = backup.parent.glob("removed-*")
+            assert (removed / "images.mcf").read_bytes() == installed
+        assert (root / "mounts").read_text().split() == ["rw", "ro", "rw", "ro"]
+    assert snapshot(unit) == original
+    assert not (unit / ".pq-climate").exists()
+
+
+def check_boot(shell, root, unit):
+    script = (unit / "runHMI.sh").read_text()
+    start = script.index("# PQ-CLIMATE")
+    end = script.index("\nfi", start) + 3
+    hook = next(line for line in script.splitlines() if line.startswith('if [ "$pq_climate"'))
+    for mode in ("normal", "swdl"):
+        code = f'SYSTEM_RUNMODE={mode}\nBOOTCLASSPATH=original\n' + script[start:end] + "\n" + hook
+        code += '\necho "$VMOPTIONS $BOOTCLASSPATH"'
+        result = subprocess.check_output([shell, "-c", code], cwd=root, text=True)
+        assert ("original:./unit/hmi/.pq-climate/Menu.jar" in result) == (mode == "normal")
+        assert ("-Dbundles.properties=./unit/hmi/.pq-climate/bundles.properties" in result) == (mode == "normal")
+
+
+def check_menu(root, sd, hmi):
+    # Only substitute the two services supplied by the head unit. Run the shipped J9 bytecode.
+    sources = {
+        "ASLPropertyManager": """package de.vw.mib.asl;
+            /** ASL notification surface used by the menu. */
+            public interface ASLPropertyManager {
+                /** Reports a runtime property update.
+                 * @param id ASL property ID
+                 * @param value new property value
+                 */
+                void valueChangedBoolean(int id, boolean value);
+            }""",
+        "ConfigurationManagerValueSetter": """package de.vw.mib.configuration;
+            /** Runtime configuration surface used by the menu. */
+            public interface ConfigurationManagerValueSetter {
+                /** Sets a feature flag for the current session.
+                 * @param key configuration name
+                 * @param value requested state
+                 */
+                void setFeatureFlagValue(String key, boolean value);
+            }""",
+        "ServiceManager": """package de.vw.mib.asl.framework.internal.framework;
+            import de.vw.mib.asl.ASLPropertyManager;
+            import de.vw.mib.configuration.ConfigurationManagerValueSetter;
+            /** Exposes the two service fields looked up by the shipped menu. */
+            public class ServiceManager {
+                /** Records ASL notifications in publication order. */
+                public static ASLPropertyManager aslPropertyManager = (id, value) -> System.out.println(id + "=" + value);
+                /** Records feature changes before the ASL notifications. */
+                public static ConfigurationManagerValueSetter configManagerDiag = (key, value) -> System.out.println(key + "=" + value);
+            }""",
+        "Probe": """package pq.climate;
+            /** Invokes the packaged publisher without waiting for HMI startup. */
+            public class Probe {
+                /** Publishes once against the test services.
+                 * @param args unused
+                 * @throws Exception if publication fails
+                 */
+                public static void main(String[] args) throws Exception { Menu.publish(); }
+            }""",
+    }
+    files = []
+    for name, source in sources.items():
+        file = root / (name + ".java")
+        file.write_text(source)
+        files.append(file)
+    cp = os.pathsep.join(map(str, (root, sd / "PQClimate/Menu.jar", hmi / "HMI/lib/osgi.jar")))
+    subprocess.run(["javac", "-proc:none", "-cp", cp, "-d", root, *files], check=True)
+    output = subprocess.check_output(["java", "-Xverify:all", "-cp", cp, "pq.climate.Probe"], text=True)
+    assert output.splitlines()[:3] == ["ASL.Configuration.isSystem_climateMenuIconVisible=true",
+                                       "1610080=true", "2110057=true"]
+
+
+def snapshot(unit):
+    return {p.relative_to(unit).as_posix(): p.read_bytes() for p in unit.rglob("*") if p.is_file()}
+
+
+if __name__ == "__main__":
+    main()
