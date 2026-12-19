@@ -1,5 +1,7 @@
 # MIB STD2 Toolbox
 
+[PQ add-ons and build guides (Chinese)](tools/README.md)
+
 **English** · [简体中文](https://github.com/snowflake-x/mib-std2-pq-zr-toolbox/blob/master/README.zh-CN.md)
 
 ⚠️ **This toolbox version is only compatible with MIB STD2 PQ/ZR Technisat/Preh units and is NOT COMPATIBLE with MIB2 STD Delphi and MIB2 HIGH Harman units!** ⚠️
