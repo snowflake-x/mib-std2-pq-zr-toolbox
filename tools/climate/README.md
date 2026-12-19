@@ -20,6 +20,8 @@ foreach ($v in 'PQ','ZR') {
 
 ## SD 卡构建与测试
 
+集成包和独立包都只在 SD 卡保留原件。P0478T 没有 `cksum`，因此由 `BackupCheck.java` 流式计算 CRC32。卸载时用车机的恢复记录核对备份，校验通过后才重新挂载系统分区进行还原。
+
 ```powershell
 $pqHmi = 'dist/climate-stock/PQ/tsd/tmp/hmi'
 $zrHmi = 'dist/climate-stock/ZR/tsd/tmp/hmi'

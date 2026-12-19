@@ -639,8 +639,8 @@ FileSize = "3982"
 Checksum = "2621234332f606b64a9eca3ed61506088d61657a"
 
 FileName = "/tsd/etc/persistence/esd/scripts/util_climate.sh"
-FileSize = "10221"
-Checksum = "da22c60f78dee6eace86a44bbf6420bd7bc00e48"
+FileSize = "12730"
+Checksum = "f432116ba182db4a6d0cc460afe3911965355a16"
 
 FileName = "/tsd/etc/persistence/esd/scripts/install_climate.sh"
 FileSize = "72"

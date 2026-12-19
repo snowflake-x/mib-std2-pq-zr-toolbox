@@ -71,7 +71,7 @@ def compile_jar(hmi, temp):
     subprocess.run([JAVA / "javac", "-proc:none", "-g:none", "-Xlint:-options",
                     "-source", "8", "-target", "8", "-bootclasspath", foundation,
                     "-classpath", hmi / "HMI/lib/osgi.jar", "-d", temp,
-                    HERE / "Merge.java", HERE / "Menu.java"], check=True)
+                    HERE / "Merge.java", HERE / "Menu.java", HERE / "BackupCheck.java"], check=True)
     buf = BytesIO()
     with ZipFile(buf, "w") as jar:
         for path in sorted(temp.rglob("*.class")):

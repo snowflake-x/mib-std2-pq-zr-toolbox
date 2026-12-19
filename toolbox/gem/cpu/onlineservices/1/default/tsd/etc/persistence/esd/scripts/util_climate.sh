@@ -6,6 +6,7 @@
     hmi=/tsd/hmi
     skin=$hmi/Resources/skin0
     localdir=$hmi/.pq-climate
+    record=$localdir/recovery
     launcher=$hmi/runHMI.sh
     bundles=$hmi/HMI/config/bundles.properties
     models="0200000000 0203010600 0203020400 0203020500 0203060100 0203060400 0203060500 0204010100 0204020800 0204060500 0204070400 0303030700 0404020800 0603030700 0607050000 0608010700 0608010702"
@@ -27,13 +28,22 @@
             fi
             return
         fi
-        [ -s "$localdir/runHMI.sh" ] && [ -s "$localdir/Menu.jar" ] &&
-            [ -s "$localdir/bundles.properties" ] && same "$launcher" "$localdir/next" ||
-            { echo "INCOMPLETE - check launcher, backup and menu files."; return; }
+        [ -s "$localdir/Menu.jar" ] && [ -s "$localdir/bundles.properties" ] &&
+            grep -q '^# PQ-CLIMATE' "$launcher" ||
+            { echo "INCOMPLETE - check launcher and menu files."; return; }
+        if [ -f "$record" ]; then
+            read_record || { echo "INCOMPLETE - invalid recovery record."; return; }
+            echo "SD backup: backup/PQClimate/$stamp"
+        elif [ -s "$localdir/runHMI.sh" ] && same "$launcher" "$localdir/next"; then
+            echo "Legacy installation - local backup."
+        else
+            echo "INCOMPLETE - missing recovery information."
+            return
+        fi
         if [ -f "$localdir/pq" ]; then
             for item in images.mcf imageidmap.res; do
-                [ -s "$localdir/$item" ] && [ -s "$skin/$item" ] ||
-                    { echo "INCOMPLETE - check $item and backup."; return; }
+                [ -s "$skin/$item" ] && { [ -f "$record" ] || [ -s "$localdir/$item" ]; } ||
+                    { echo "INCOMPLETE - check $item."; return; }
             done
             for model in $models; do
                 for part in $layouts; do
@@ -41,10 +51,42 @@
                         { echo "INCOMPLETE - missing climate layout."; return; }
                 done
             done
-            echo "INSTALLED (pq) - menu, artwork and local backups present."
+            echo "INSTALLED (pq) - menu and artwork present."
         else
-            echo "INSTALLED (zr) - menu and launcher backup present."
+            echo "INSTALLED (zr) - menu only."
         fi
+    }
+    read_record() {
+        read stamp mode < "$record" || return 1
+        case "$stamp" in ''|*[!0-9]*) return 1 ;; esac
+        case "$mode" in
+            pq) [ -f "$localdir/pq" ] ;;
+            zr) [ ! -f "$localdir/pq" ] ;;
+            *) return 1 ;;
+        esac
+    }
+    recovery_record() {
+        jar=$1
+        echo "$stamp $mode"
+        set -- "$work/runHMI.sh" "$work/next"
+        if [ "$mode" = pq ]; then
+            set -- "$@" "$work/imageidmap.res" "$work/images.mcf"
+        fi
+        export LD_LIBRARY_PATH=/j9/bin:/proc/boot:$LD_LIBRARY_PATH
+        on -p 8 /j9/bin/j9 -jcl:foun11 -Xms2m -Xmx12m -Djava.home=/j9 \
+            -Djava.io.tmpdir="$work" -cp "$jar" pq.climate.BackupCheck "$@"
+    }
+    find_backup() {
+        read_record || fail "Invalid recovery record. Keep SD backups."
+        expected=$(cat "$record") || fail "Cannot read recovery record."
+        for slot in /media/mp000 /media/mp001; do
+            work=$slot/backup/PQClimate/$stamp
+            [ -d "$work" ] || continue
+            actual=$(recovery_record "$localdir/Menu.jar") && [ "$actual" = "$expected" ] || continue
+            sd=$slot
+            return
+        done
+        fail "Missing or damaged SD backup: backup/PQClimate/$stamp"
     }
     select_card() {
         sd=
@@ -74,12 +116,25 @@
         mount -t qnx6 -o remount,ro /dev/hd0t177 / || echo "WARNING - remount RO failed."
     }
     restore() {
-        for item in runHMI.sh imageidmap.res images.mcf; do
-            [ -f "$localdir/$item" ] || continue
-            target=$skin/$item
-            [ "$item" != runHMI.sh ] || target=$launcher
-            mv -f "$localdir/$item" "$target" || return 1
-        done
+        if [ "$source" = sd ]; then
+            # Stage on the HMI volume before replacement. A failed SD read must
+            # leave the active files intact and the card available for retry.
+            copy "$work/runHMI.sh" "$localdir/start" && chmod 755 "$localdir/start" || return 1
+            if [ "$mode" = pq ]; then
+                copy "$work/images.mcf" "$localdir/newmcf" &&
+                copy "$work/imageidmap.res" "$localdir/newmap" &&
+                mv -f "$localdir/newmcf" "$skin/images.mcf" &&
+                mv -f "$localdir/newmap" "$skin/imageidmap.res" || return 1
+            fi
+            mv -f "$localdir/start" "$launcher" || return 1
+        elif [ "$source" = legacy ]; then
+            for item in runHMI.sh imageidmap.res images.mcf; do
+                [ -f "$localdir/$item" ] || continue
+                target=$skin/$item
+                [ "$item" != runHMI.sh ] || target=$launcher
+                mv -f "$localdir/$item" "$target" || return 1
+            done
+        fi
         if [ -f "$localdir/pq" ]; then
             for model in $models; do
                 for part in $layouts; do
@@ -89,7 +144,7 @@
                 rmdir "$base/Climate" "$base/GenericCarAdjuster/Climate" "$base/GenericCarAdjuster" 2>/dev/null
             done
         fi
-        rm -f "$localdir/pq" "$localdir/next" "$localdir/start" "$localdir/newmap" "$localdir/newmcf" \
+        rm -f "$record" "$localdir/pq" "$localdir/next" "$localdir/start" "$localdir/newmap" "$localdir/newmcf" \
             "$localdir/Menu.jar" "$localdir/bundles.properties" || return 1
         rmdir "$localdir"
     }
@@ -149,21 +204,20 @@
                 mkdir -p "${target%/*}" && copy "$pkg/$part" "$target" || return 1
             done
         done
-        mv "$skin/images.mcf" "$localdir/images.mcf" &&
-        mv "$localdir/newmcf" "$skin/images.mcf" &&
-        mv "$skin/imageidmap.res" "$localdir/imageidmap.res" &&
-        mv "$localdir/newmap" "$skin/imageidmap.res"
+        source=sd
+        mv -f "$localdir/newmcf" "$skin/images.mcf" &&
+        mv -f "$localdir/newmap" "$skin/imageidmap.res"
     }
 
     rollback=no
+    source=staging
     case "$action" in
         status) status; exit 0 ;;
         install)
             [ ! -d "$localdir" ] || { status; exit 0; }
             select_card ;;
         uninstall)
-            [ -d "$localdir" ] || { status; exit 0; }
-            if [ -f "$localdir/images.mcf" ]; then select_card; fi ;;
+            [ -d "$localdir" ] || { status; exit 0; } ;;
         toggle)
             # Only the standalone script inherits the selected SD slot from GEM Tools.
             case "$i" in /media/mp000|/media/mp001) sd=$i ;; *) fail "Use SD1 or SD2 in Toolbox Tools." ;; esac
@@ -171,17 +225,23 @@
         *) fail "Expected install, uninstall or status." ;;
     esac
     if [ "$action" = uninstall ]; then
-        if grep -q '^# PQ-CLIMATE' "$launcher"; then
-            [ -s "$localdir/runHMI.sh" ] || fail "Missing launcher backup. Keep SD backups."
+        if [ -f "$record" ]; then
+            find_backup
+            source=sd
+            same "$launcher" "$work/next" || same "$launcher" "$work/runHMI.sh" ||
+                fail "Launcher changed. Remove later add-ons first."
+        else
+            # Earlier releases moved the originals into the HMI directory.
+            source=legacy
+            [ -s "$localdir/runHMI.sh" ] || fail "Missing recovery information."
+            same "$launcher" "$localdir/next" || fail "Launcher changed. Remove later add-ons first."
             if [ -f "$localdir/pq" ]; then
                 [ -s "$localdir/images.mcf" ] && [ -s "$localdir/imageidmap.res" ] ||
                     fail "Missing skin backup. Keep SD backups."
+                select_card
             fi
         fi
-        if [ -f "$localdir/runHMI.sh" ] && [ -f "$launcher" ]; then
-            same "$launcher" "$localdir/next" || fail "Launcher changed. Remove later add-ons first."
-        fi
-        if [ -f "$localdir/images.mcf" ] && [ -f "$skin/images.mcf" ]; then
+        if [ -f "$localdir/pq" ] && [ -f "$skin/images.mcf" ]; then
             saved=$sd/backup/PQClimate/removed-$(date +%Y%m%d%H%M%S)
             mkdir -p "$sd/backup/PQClimate" && mkdir "$saved" &&
                 copy "$skin/images.mcf" "$saved/images.mcf" &&
@@ -211,24 +271,27 @@
     else
         fail "Unknown image map. No changes."
     fi
-    work=$sd/backup/PQClimate/$(date +%Y%m%d%H%M%S)
+    stamp=$(date +%Y%m%d%H%M%S) || fail "Cannot read clock."
+    work=$sd/backup/PQClimate/$stamp
     mkdir -p "$sd/backup/PQClimate" && mkdir "$work" || fail "Check SD backup directory."
     copy "$launcher" "$work/runHMI.sh" && prepare_menu || fail "Unsupported launcher or bundles."
     if [ "$mode" = pq ]; then
         prepare_skin || fail "Skin preparation failed. No system changes."
     fi
+    recovery_record "$pkg/Menu.jar" > "$work/recovery" || fail "Cannot verify SD backup."
+    sync
     writable
     mkdir "$localdir" || fail "Cannot create add-on directory."
     rollback=yes
     copy "$pkg/Menu.jar" "$localdir/Menu.jar" &&
     copy "$work/bundles.properties" "$localdir/bundles.properties" &&
-    copy "$work/next" "$localdir/next" && chmod 755 "$localdir/next" || fail "Menu staging failed."
+    copy "$work/recovery" "$record" &&
+    copy "$work/next" "$localdir/start" && chmod 755 "$localdir/start" || fail "Menu staging failed."
     if [ "$mode" = pq ]; then
         install_skin || fail "Skin install failed."
     fi
-    cp -p "$launcher" "$localdir/start" && same "$launcher" "$localdir/start" &&
-        mv "$localdir/start" "$localdir/runHMI.sh" || fail "Launcher backup failed."
-    cp -p "$localdir/next" "$localdir/start" && mv -f "$localdir/start" "$launcher" || fail "Launcher install failed."
+    mv -f "$localdir/start" "$launcher" || fail "Launcher install failed."
     rollback=no
+    if [ "$mode" = pq ]; then rm -f "$work/merged.mcf"; fi
     echo "INSTALLED ($mode) - restart the unit."
 )

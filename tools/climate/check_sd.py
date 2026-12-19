@@ -17,7 +17,7 @@ def main():
     pq, zr, package = map(Path, sys.argv[1:])
     with ZipFile(package) as archive:
         integrated = "toolbox.sh" not in archive.namelist()
-    for case in ("pq", "edited", "zr", "failure", "unknown"):
+    for case in ("pq", "edited", "zr", "failure", "unknown", "legacy"):
         with TemporaryDirectory() as tmp:
             exercise(Path(tmp), zr if case == "zr" else pq, package, case, integrated)
         print(case, "passed")
@@ -54,10 +54,13 @@ def exercise(root, hmi, package, case, integrated):
     entry = scripts / "util_climate.sh" if integrated else sd / "toolbox.sh"
     script = entry.read_text().replace("/tsd/", "./unit/").replace("/media/mp00", "./mp00")
     script = re.sub(r"mount -t qnx6 -o remount,(\w+) /dev/hd0t177 /", r"echo \1 >> mounts", script)
-    script = script.replace("\n        sync\n", "\n        :\n")
+    script = re.sub(r"(?m)^ +sync$", "        :", script)
     script = re.sub(r"on -p 8 /j9/bin/j9 .*? -cp ", "java -Xverify:all -Xmx12m -cp ", script, flags=re.S)
     if case == "failure":
-        script = script.replace('mv "$localdir/newmap" "$skin/imageidmap.res"', "false")
+        # Interrupt installation after replacing the MCF, leaving restore intact.
+        prefix, move, suffix = script.rpartition('mv -f "$localdir/newmap" "$skin/imageidmap.res"')
+        assert move and "install_skin()" in prefix
+        script = prefix + "false" + suffix
     assert "/dev/hd" not in script and "/tsd/" not in script and "mount -t" not in script
     (root / "installer.sh").write_bytes(script.encode())
     shell = shutil.which("ksh") or shutil.which("sh")
@@ -74,7 +77,9 @@ def exercise(root, hmi, package, case, integrated):
         result = subprocess.run([shell, "-c", command],
                                 cwd=root, text=True, capture_output=True, timeout=45)
         assert expected in result.stdout, (result.stdout, result.stderr)
-        if expected != "FAILED" and expected != "Rolling back":
+        if expected in ("FAILED", "Rolling back"):
+            assert result.returncode != 0
+        else:
             assert result.returncode == 0, result.stderr
 
     if integrated and case == "pq":
@@ -94,10 +99,15 @@ def exercise(root, hmi, package, case, integrated):
     else:
         run("INSTALLED")
         backup, = (sd / "backup/PQClimate").iterdir()
+        local = unit / ".pq-climate"
+        assert (local / "recovery").read_bytes() == (backup / "recovery").read_bytes()
+        assert (local / "recovery").stat().st_size < 128
+        assert not (local / "next").exists()
+        assert not (backup / "merged.mcf").exists()
         for name, data in original.items():
             if name == "runHMI.sh" or (case != "zr" and name.startswith("Resources/")):
                 assert (backup / Path(name).name).read_bytes() == data
-                assert (unit / ".pq-climate" / Path(name).name).read_bytes() == data
+                assert not (local / Path(name).name).exists()
         subprocess.run([shell, "-n", unit / "runHMI.sh"], check=True)
         check_boot(shell, root, unit)
         assert b"PQ-CLIMATE" in (unit / "runHMI.sh").read_bytes()
@@ -124,6 +134,30 @@ def exercise(root, hmi, package, case, integrated):
                 run("INCOMPLETE", "status")
                 jar.with_suffix(".bak").rename(jar)
             assert snapshot(unit) == before
+        if case == "legacy":
+            (local / "recovery").unlink()
+            for name in ("runHMI.sh", "images.mcf", "imageidmap.res", "next"):
+                shutil.copy(backup / name, local / name)
+            backup.rename(backup.parent / "old")
+        elif case in ("pq", "zr"):
+            before = snapshot(unit)
+            hidden = root / "detached"
+            backup.rename(hidden)
+            run("FAILED", "uninstall")
+            hidden.rename(backup)
+            damaged = backup / ("runHMI.sh" if case == "zr" else "images.mcf")
+            data = damaged.read_bytes()
+            damaged.write_bytes(bytes([data[0] ^ 1]) + data[1:])
+            run("FAILED", "uninstall")
+            damaged.write_bytes(data)
+            assert snapshot(unit) == before
+            assert (root / "mounts").read_text().split() == ["rw", "ro"]
+            assert not list(backup.parent.glob("removed-*"))
+            if integrated:
+                other = root / "mp001/backup/PQClimate" / backup.name
+                other.parent.mkdir(parents=True)
+                backup.rename(other)
+                backup = other
         run("RESTORED", "uninstall")
         if integrated:
             run("NOT INSTALLED", "status")
@@ -131,6 +165,8 @@ def exercise(root, hmi, package, case, integrated):
         if case != "zr":
             removed, = backup.parent.glob("removed-*")
             assert (removed / "images.mcf").read_bytes() == installed
+        if case != "legacy":
+            assert (backup / "runHMI.sh").read_bytes() == original["runHMI.sh"]
         assert (root / "mounts").read_text().split() == ["rw", "ro", "rw", "ro"]
     assert snapshot(unit) == original
     assert not (unit / ".pq-climate").exists()
