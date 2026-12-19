@@ -119,6 +119,10 @@ The [AAtoKombi adaptation](tools/aatokombi/README.md) follows [MrGame11's origin
 
 Extract the matching official update into `/stock` on the Toolbox SD. Open `Tools → Firmware_compare → Compare drivers and JARs`. The tool reads CPU module archives and writes reports to `/dump/firmware-diff/`. It runs separately from the HMI and needs no reboot. See the [SD layout, standalone option and scope](tools/firmware-diff/README.md). Tested offline with the CN PQ P0478T package.
 
+## PQ Climate for CN P0478T
+
+The [experimental PQ Climate add-on](tools/climate/SD.md) shares the HMI launcher with the logger. Disable the logger first. Under `Customization → HMI patches`, use `Install PQ Climate`, `Uninstall PQ Climate` or `PQ Climate Status`. Installation requires the locally built `PQClimate/` folder on SD. Status works without a card.
+
 ## PQ offroad logger for CN P0478T
 
 Under `Customization → HMI patches`, enable the [offroad logger](tools/offroad/README.md) while parked. Reboot with the SD card inserted. Select `Offroad Logger Status` to check SD writes and the latest vehicle samples without stopping the logger. Disable the logger to restore the launcher, then reboot before removing the card. Logs are in `dump/offroad/`. Tested offline only.

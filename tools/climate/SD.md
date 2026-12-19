@@ -2,13 +2,29 @@
 
 仅供已装 MIB STD2 Toolbox 的 MST2_CN_VW_PQ_P0478T、HMI H29.319.93 测试。未在实车验证。会改启动脚本，若 HMI 无法启动，绿菜单也可能不可用。没有独立于 HMI 的恢复手段时请勿安装。不要与 Offroad Logger 同时启用。
 
-## 安装和还原
+## 绿色工程菜单
 
-1. 先用 Toolbox 导出 HMI 和 Skins。停车、保持供电稳定，使用一张可写 FAT32 SD 卡，建议预留 100 MB。解压 ZIP 到卡根目录，确认有 toolbox.sh 和 PQClimate 文件夹。若卡上已有同名脚本，改用另一张卡。
-2. 只插这一张卡，进入绿色工程菜单 Tools → Run toolbox.sh script from the root of the Toolbox drive。看到 INSTALLED 后完整重启车机。无需留卡。勿使用固件更新或 Copy Skins。
-3. 正常启动后等 75 秒，返回主菜单查看空调图标，试开页面并检查温度、风量及出风方向。若页面不可用或无数据，请记录提示和操作前后现象。图标可能被控制器后续的状态刷新隐藏。
-4. 还原时再运行同一个脚本一次，看到 RESTORED 后重启。安装前原件保存在车机 /tsd/hmi/.pq-climate，SD 卡 backup/PQClimate 也会保存启动脚本及被替换的图片库和索引。还原前会把当前图片库和索引另存到 removed- 开头的目录。先卸载后来改过启动脚本的插件。
-5. 若显示 FAILED，查看具体原因。出现 RESTORE INCOMPLETE 时保留卡和备份，在重启前再次运行脚本。未知索引会拒绝安装，不要用原厂索引强行替换实车索引。
+停车、保持供电稳定，先用 Toolbox 导出 HMI 和 Skins。将 `MIBSTD2_Toolbox-PQ-P0478T-Climate.zip` 解压到空白可写 FAT32 SD 卡根目录，确认有 `cpu/`、`toolbox/`、`custom/` 和 `PQClimate/`，预留至少 100 MB 备份空间。只插这一张卡。
+
+已有 Toolbox 时，先备份自定义菜单和脚本，执行 `MIBSTD2_Toolbox → Update_and_Uninstall → Update Toolbox from SD card or USB drive`。重新打开绿菜单，进入 `Customization → HMI patches`。更新 Toolbox 本身不会自动安装或卸载空调。
+
+| 选项 | 行为 |
+| --- | --- |
+| Install PQ Climate | 自动备份后安装，看到 `INSTALLED` 后完整重启。已安装时只显示状态。 |
+| Uninstall PQ Climate | 还原安装前的文件，看到 `RESTORED` 后重启。未安装时不会执行安装。 |
+| PQ Climate Status | 无需 SD 卡，只读检查启动脚本、插件、本地备份和 PQ 布局。显示 `NOT INSTALLED`、`INSTALLED (pq/zr)` 或 `INCOMPLETE`。安装状态不代表空调 ECU 已响应。 |
+
+Actions 基础包只有入口和管理脚本。可将独立包中的 `PQClimate/` 单独复制到卡根目录补齐资源。安装后正常运行无需留卡。重启后等待 75 秒，检查主菜单图标、温度、风量和风向。控制器后续刷新可能隐藏图标。
+
+## 备份与还原
+
+安装前的启动脚本及被替换的图片库、索引保存在车机 `/tsd/hmi/.pq-climate/` 和 SD 卡 `backup/PQClimate/<时间>/`。卸载时插入原卡，PQ 模式会先将当前图片库和索引保存到 `removed-<时间>/`。使用 ZR 图片索引时只改菜单，原车图片不变。先卸载后来改过启动脚本的插件。
+
+出现 `FAILED` 或 `INCOMPLETE` 时保留备份并检查提示。若提示还原未完成，重启前再次执行卸载。缺少原件时请保留 SD 卡备份用于独立恢复。不要强行覆盖未知图片索引。
+
+## 独立 SD 卡
+
+旧版 Toolbox 仍可将 `PQ-Climate-SD.zip` 解压到另一张空白卡根目录，使用 `Tools → Run toolbox.sh script`。首次运行安装，再次运行还原。独立脚本与绿菜单共用安装状态，已安装时不要用独立脚本查状态。
 
 ## 实际改动
 

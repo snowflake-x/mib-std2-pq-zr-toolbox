@@ -89,3 +89,25 @@ script
 script
     value   sys 1 0x0100 "/tsd/etc/persistence/esd/scripts/deactivate_offroad.sh"
     label   "Disable Offroad Logger"
+
+keyValue
+    value   String sys 0x00000000 0
+    label   "Climate - CN PQ P0478T. Experimental. Disable Offroad Logger first."
+    poll    0
+
+keyValue
+    value   String sys 0x00000000 0
+    label   "Use Climate SD for backup. Reboot after install or uninstall."
+    poll    0
+
+script
+    value   sys 1 0x0100 "/tsd/etc/persistence/esd/scripts/install_climate.sh"
+    label   "Install PQ Climate"
+
+script
+    value   sys 1 0x0100 "/tsd/etc/persistence/esd/scripts/uninstall_climate.sh"
+    label   "Uninstall PQ Climate"
+
+script
+    value   sys 1 0x0100 "/tsd/etc/persistence/esd/scripts/status_climate.sh"
+    label   "PQ Climate Status"

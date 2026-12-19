@@ -2,7 +2,7 @@
 
 | 目录 | 用途 | 使用方式 |
 | --- | --- | --- |
-| [climate](climate/README.md) | 移植 ZR 空调图片、布局并尝试显示 PQ 空调菜单 | [独立 SD 卡实验包](climate/SD.md)，再次运行还原 |
+| [climate](climate/README.md) | 移植 ZR 空调图片、布局并尝试显示 PQ 空调菜单 | [HMI patches 安装、卸载和查状态](climate/SD.md)，也支持独立 SD 卡 |
 | [offroad](offroad/README.md) | 记录功率监视器与越野仪表数据 | Toolbox 菜单或独立 SD 卡包 |
 | [firmware-diff](firmware-diff/README.md) | 比对车机文件与原厂固件 | Toolbox 菜单或独立 SD 卡包 |
 | [aatokombi](aatokombi/README.md) | 把 Android Auto 导航提示发送到仪表 | 构建带仪表导航插件的 Toolbox |

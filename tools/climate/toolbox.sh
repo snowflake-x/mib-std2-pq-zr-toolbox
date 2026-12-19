@@ -2,8 +2,7 @@
 (
     LC_ALL=C
     export LC_ALL
-    case "$i" in /media/mp000|/media/mp001) sd=$i ;; *) echo "Use SD1 or SD2 in Toolbox Tools."; exit 1 ;; esac
-    pkg=$sd/PQClimate
+    action="@ACTION@"
     hmi=/tsd/hmi
     skin=$hmi/Resources/skin0
     localdir=$hmi/.pq-climate
@@ -18,6 +17,48 @@
     }
     copy() {
         cp "$1" "$2" && same "$1" "$2"
+    }
+    status() {
+        if [ ! -d "$localdir" ]; then
+            if grep -q '^# PQ-CLIMATE' "$launcher"; then
+                echo "INCOMPLETE - launcher hook without backup."
+            else
+                echo "NOT INSTALLED"
+            fi
+            return
+        fi
+        [ -s "$localdir/runHMI.sh" ] && [ -s "$localdir/Menu.jar" ] &&
+            [ -s "$localdir/bundles.properties" ] && same "$launcher" "$localdir/next" ||
+            { echo "INCOMPLETE - check launcher, backup and menu files."; return; }
+        if [ -f "$localdir/pq" ]; then
+            for item in images.mcf imageidmap.res; do
+                [ -s "$localdir/$item" ] && [ -s "$skin/$item" ] ||
+                    { echo "INCOMPLETE - check $item and backup."; return; }
+            done
+            for model in $models; do
+                for part in $layouts; do
+                    [ -s "$skin/Data/$model/$part" ] ||
+                        { echo "INCOMPLETE - missing climate layout."; return; }
+                done
+            done
+            echo "INSTALLED (pq) - menu, artwork and local backups present."
+        else
+            echo "INSTALLED (zr) - menu and launcher backup present."
+        fi
+    }
+    select_card() {
+        sd=
+        for slot in /media/mp000 /media/mp001; do
+            if [ "$action" = install ]; then
+                [ -d "$slot/PQClimate" ] || continue
+            else
+                [ -d "$slot/backup/PQClimate" ] || [ -d "$slot/PQClimate" ] ||
+                    [ -d "$slot/toolbox" ] || continue
+            fi
+            [ -z "$sd" ] || fail "Insert only one Toolbox or Climate SD card."
+            sd=$slot
+        done
+        [ -n "$sd" ] || fail "Insert the Climate SD card (PQClimate at root)."
     }
     writable() {
         mount -t qnx6 -o remount,rw /dev/hd0t177 / || fail "Cannot mount RW."
@@ -115,7 +156,28 @@
     }
 
     rollback=no
-    if [ -d "$localdir" ]; then
+    case "$action" in
+        status) status; exit 0 ;;
+        install)
+            [ ! -d "$localdir" ] || { status; exit 0; }
+            select_card ;;
+        uninstall)
+            [ -d "$localdir" ] || { status; exit 0; }
+            if [ -f "$localdir/images.mcf" ]; then select_card; fi ;;
+        toggle)
+            # Only the standalone script inherits the selected SD slot from GEM Tools.
+            case "$i" in /media/mp000|/media/mp001) sd=$i ;; *) fail "Use SD1 or SD2 in Toolbox Tools." ;; esac
+            if [ -d "$localdir" ]; then action=uninstall; else action=install; fi ;;
+        *) fail "Expected install, uninstall or status." ;;
+    esac
+    if [ "$action" = uninstall ]; then
+        if grep -q '^# PQ-CLIMATE' "$launcher"; then
+            [ -s "$localdir/runHMI.sh" ] || fail "Missing launcher backup. Keep SD backups."
+            if [ -f "$localdir/pq" ]; then
+                [ -s "$localdir/images.mcf" ] && [ -s "$localdir/imageidmap.res" ] ||
+                    fail "Missing skin backup. Keep SD backups."
+            fi
+        fi
         if [ -f "$localdir/runHMI.sh" ] && [ -f "$launcher" ]; then
             same "$launcher" "$localdir/next" || fail "Launcher changed. Remove later add-ons first."
         fi
@@ -131,6 +193,7 @@
         echo "RESTORED - restart the unit."
         exit 0
     fi
+    pkg=$sd/PQClimate
     train=$(awk '/46924065 401 25/ {print $4; exit}' /tsd/var/persistence/.persistence.vault 2>/dev/null | sed 's/[^[:print:]]//g')
     case "$train" in
         MST2_CN_VW_PQ_P0478T) ;;
@@ -139,7 +202,8 @@
     esac
     grep -q '^VERSION=H29[.]319[.]93$' "$launcher" || fail "Unexpected HMI."
     grep -q -e PQ-OFFROAD -e PQ-CLIMATE "$launcher" && fail "Check existing HMI hooks."
-    [ -s "$pkg/Menu.jar" ] && [ -s "$skin/images.mcf" ] || fail "Incomplete installation files."
+    [ -s "$pkg/Menu.jar" ] && [ -s "$skin/images.mcf" ] && [ -s "$pkg/merged.res" ] ||
+        fail "Incomplete installation files."
     if same "$skin/imageidmap.res" "$pkg/pq.res"; then
         mode=pq
     elif same "$skin/imageidmap.res" "$pkg/zr.res"; then
@@ -166,5 +230,5 @@
         mv "$localdir/start" "$localdir/runHMI.sh" || fail "Launcher backup failed."
     cp -p "$localdir/next" "$localdir/start" && mv -f "$localdir/start" "$launcher" || fail "Launcher install failed."
     rollback=no
-    echo "INSTALLED ($mode) - restart. Run again to restore."
+    echo "INSTALLED ($mode) - restart the unit."
 )

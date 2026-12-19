@@ -10,20 +10,26 @@ from zipfile import ZipFile
 
 import build
 
+ESD = Path("cpu/onlineservices/1/default/tsd/etc/persistence/esd")
+
 
 def main():
     pq, zr, package = map(Path, sys.argv[1:])
+    with ZipFile(package) as archive:
+        integrated = "toolbox.sh" not in archive.namelist()
     for case in ("pq", "edited", "zr", "failure", "unknown"):
         with TemporaryDirectory() as tmp:
-            exercise(Path(tmp), zr if case == "zr" else pq, package, case)
+            exercise(Path(tmp), zr if case == "zr" else pq, package, case, integrated)
         print(case, "passed")
 
 
-def exercise(root, hmi, package, case):
+def exercise(root, hmi, package, case, integrated):
     sd = root / "mp000"
     with ZipFile(package) as z:
         assert z.testzip() is None
-        z.extractall(sd)
+        for name in z.namelist():
+            if name == "toolbox.sh" or name.startswith(("PQClimate/", ESD.as_posix() + "/scripts/")):
+                z.extract(name, sd)
     if case == "pq":
         check_menu(root, sd, hmi)
     unit = root / "unit/hmi"
@@ -44,25 +50,42 @@ def exercise(root, hmi, package, case):
     if case == "unknown":
         (skin / "imageidmap.res").write_bytes(b"unknown")
     original = snapshot(unit)
-    script = (sd / "toolbox.sh").read_text().replace("/tsd/", "./unit/").replace("/media/mp00", "./mp00")
+    scripts = sd / ESD / "scripts"
+    entry = scripts / "util_climate.sh" if integrated else sd / "toolbox.sh"
+    script = entry.read_text().replace("/tsd/", "./unit/").replace("/media/mp00", "./mp00")
     script = re.sub(r"mount -t qnx6 -o remount,(\w+) /dev/hd0t177 /", r"echo \1 >> mounts", script)
     script = script.replace("\n        sync\n", "\n        :\n")
     script = re.sub(r"on -p 8 /j9/bin/j9 .*? -cp ", "java -Xverify:all -Xmx12m -cp ", script, flags=re.S)
     if case == "failure":
         script = script.replace('mv "$localdir/newmap" "$skin/imageidmap.res"', "false")
     assert "/dev/hd" not in script and "/tsd/" not in script and "mount -t" not in script
-    (sd / "toolbox.sh").write_bytes(script.encode())
+    (root / "installer.sh").write_bytes(script.encode())
     shell = shutil.which("ksh") or shutil.which("sh")
     if not shell:
         shell = Path(shutil.which("git")).parents[1] / "bin/sh.exe"
 
-    def run(expected):
-        result = subprocess.run([shell, "-c", 'i=./mp000; . "$i/toolbox.sh" & wait $!'],
+    def run(expected, action="install"):
+        if integrated:
+            wrapper = (scripts / f"{action}_climate.sh").read_text()
+            command = wrapper.replace("ksh /tsd/etc/persistence/esd/scripts/util_climate.sh", "sh ./installer.sh")
+            assert "/tsd/" not in command
+        else:
+            command = 'i=./mp000; . ./installer.sh & wait $!'
+        result = subprocess.run([shell, "-c", command],
                                 cwd=root, text=True, capture_output=True, timeout=45)
         assert expected in result.stdout, (result.stdout, result.stderr)
         if expected != "FAILED" and expected != "Rolling back":
             assert result.returncode == 0, result.stderr
 
+    if integrated and case == "pq":
+        run("NOT INSTALLED", "status")
+        run("NOT INSTALLED", "uninstall")
+        (sd / "PQClimate").rename(sd / "offline")
+        run("FAILED")
+        (sd / "offline").rename(sd / "PQClimate")
+        assert not (root / "mounts").exists()
+        assert not (sd / "backup").exists()
+        assert snapshot(unit) == original
     if case == "unknown":
         run("FAILED")
         assert not (root / "mounts").exists()
@@ -90,7 +113,21 @@ def exercise(root, hmi, package, case):
         else:
             assert (skin / "images.mcf").read_bytes() == original["Resources/skin0/images.mcf"]
         installed = (skin / "images.mcf").read_bytes()
-        run("RESTORED")
+        if integrated:
+            before = snapshot(unit)
+            run("INSTALLED")
+            (sd / "PQClimate").rename(sd / "offline")
+            run("INSTALLED (zr)" if case == "zr" else "INSTALLED (pq)", "status")
+            if case == "pq":
+                jar = unit / ".pq-climate/Menu.jar"
+                jar.rename(jar.with_suffix(".bak"))
+                run("INCOMPLETE", "status")
+                jar.with_suffix(".bak").rename(jar)
+            assert snapshot(unit) == before
+        run("RESTORED", "uninstall")
+        if integrated:
+            run("NOT INSTALLED", "status")
+            run("NOT INSTALLED", "uninstall")
         if case != "zr":
             removed, = backup.parent.glob("removed-*")
             assert (removed / "images.mcf").read_bytes() == installed

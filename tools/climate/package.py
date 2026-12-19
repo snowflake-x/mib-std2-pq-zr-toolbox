@@ -11,7 +11,8 @@ import build
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-from offroad.build import JAVA, legacy, put
+from common.firmware_paths import output_path
+from offroad.build import CPU, ESD, JAVA, ROOT, legacy, put, sync_files
 
 
 def main():
@@ -19,8 +20,10 @@ def main():
     parser.add_argument("pq", type=Path, help="stock PQ tsd/tmp/hmi folder")
     parser.add_argument("zr", type=Path, help="stock ZR tsd/tmp/hmi folder")
     parser.add_argument("output", type=Path)
+    parser.add_argument("--sync-menu", action="store_true", help="Regenerate both GEM trees and manifests")
     parser.add_argument("--pictures", type=Path, help="air conditioning img_517.png to img_548.png")
     args = parser.parse_args()
+    output_path(args.output)
     pq = args.pq / "Resources/skin0"
     zr = args.zr / "Resources/skin0"
     paths, images = build.read_skin(pq, build.PQ_MAP, 517)
@@ -35,9 +38,11 @@ def main():
     with TemporaryDirectory() as temp:
         jar = compile_jar(args.pq, Path(temp))
     script = (HERE / "toolbox.sh").read_text().replace("@MODELS@", " ".join(models))
+    if args.sync_menu:
+        sync_menu(script)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with ZipFile(args.output, "w") as sd:
-        put(sd, "toolbox.sh", script.encode("ascii"))
+        put(sd, "toolbox.sh", script.replace("@ACTION@", "toggle").encode("ascii"))
         put(sd, "PQClimate/Menu.jar", jar)
         put(sd, "PQClimate/pq.res", (pq / "imageidmap.res").read_bytes())
         put(sd, "PQClimate/zr.res", (zr / "imageidmap.res").read_bytes())
@@ -47,6 +52,18 @@ def main():
             put(sd, "PQClimate/" + part, (zr / "Data" / build.DEFAULT / part).read_bytes())
         put(sd, "PQ-Climate.txt", (HERE / "SD.md").read_bytes())
     print(args.output, args.output.stat().st_size)
+
+
+def sync_menu(script):
+    screen = ESD / "mibstd2-hmipatches.esd"
+    files = {
+        screen: (ROOT / CPU / screen).read_bytes(),
+        ESD / "scripts/util_climate.sh": script.replace("@ACTION@", "$1").encode("ascii"),
+    }
+    for action in ("install", "uninstall", "status"):
+        wrapper = f"#!/bin/ksh\nksh /tsd/etc/persistence/esd/scripts/util_climate.sh {action}\n"
+        files[ESD / f"scripts/{action}_climate.sh"] = wrapper.encode("ascii")
+    sync_files(files)
 
 
 def compile_jar(hmi, temp):

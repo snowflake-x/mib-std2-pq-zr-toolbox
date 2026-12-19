@@ -59,8 +59,8 @@ FileSize = "5898"
 Checksum = "f6e18fd2fe3ea773e5deadce2f8c145915c43dca"
 
 FileName = "/tsd/etc/persistence/esd/mibstd2-hmipatches.esd"
-FileSize = "2622"
-Checksum = "4ef29a6b74ba8bed770b091e5d89d4baadb69523"
+FileSize = "3262"
+Checksum = "a26eca69e91f860ec51afad194509366fe14e238"
 
 FileName = "/tsd/etc/persistence/esd/mibstd2-main.esd"
 FileSize = "982"
@@ -637,3 +637,19 @@ Checksum = "72ba002f5c8d4024f48ede3eae1183bcfe8daa75"
 FileName = "/tsd/etc/persistence/esd/scripts/status_offroad.sh"
 FileSize = "3982"
 Checksum = "2621234332f606b64a9eca3ed61506088d61657a"
+
+FileName = "/tsd/etc/persistence/esd/scripts/util_climate.sh"
+FileSize = "10221"
+Checksum = "da22c60f78dee6eace86a44bbf6420bd7bc00e48"
+
+FileName = "/tsd/etc/persistence/esd/scripts/install_climate.sh"
+FileSize = "72"
+Checksum = "1df098524bc01ae1799d159810a6e11c96f89333"
+
+FileName = "/tsd/etc/persistence/esd/scripts/uninstall_climate.sh"
+FileSize = "74"
+Checksum = "8b594fd32a76fb8fabf0ae59744e4f78b6db201c"
+
+FileName = "/tsd/etc/persistence/esd/scripts/status_climate.sh"
+FileSize = "71"
+Checksum = "92d28bb9396c10b732d7c997d232f7873651b8a5"
