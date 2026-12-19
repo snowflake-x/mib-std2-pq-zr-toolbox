@@ -123,30 +123,12 @@ Under `Customization → HMI patches`, enable the [offroad logger](tools/offroad
 
 [GitHub Actions](.github/workflows/build.yml) builds the base SD package on each push. See the [Chinese release notes](tools/offroad/RELEASE.md).
 
-## How to use Python3 scripts from the Tools folder
+## Desktop tools
 
-### extract-mcf.py (by jille)
-Extracts files from *.mcf skin file containers<br>
-Syntax: `extract-mcf.py <INPUTFILE> <EXTRACTION-FOLDER>`<br>
-Example: `extract-mcf.py images.mcf .\extracted\`
-
-### compress-mcf.py (by jille)
-Compresses files from extracted folder back into *.mcf container<br>
-Syntax: `compress-mcf.py <ORIGINAL-BASEFILE> <NEWFILE> <FOLDER-WITH-EXTRACTED-FILES>`<br>
-Example: `compress-mcf.py images.mcf images2.mcf .\extracted\`
-
-### extract-startup_x.boot.py (by jille)
-Extracts files from *.boot startup screen containers<br>
-Syntax: `extract-startup_x.boot.py <INPUTFILE> <EXTRACTION-FOLDER>`<br>
-Example: `extract-startup_x.boot.py startup_x.boot .\extracted\`
-
-### compress-startup_x.boot.py (by jille)
-Compresses files from extracted folder back into *.boot container<br>
-Syntax: `compress-startup_x.boot.py <ORIGINAL-BASEFILE> <NEWFILE> <FOLDER-WITH-EXTRACTED-FILES>`<br>
-Example: `compress-startup_x.boot.py startup_x.boot startup2_x.boot .\extracted\`
-
-### generate_shadow.py (by lprot)
-Converts password to shadow file
+- [MCF skins](tools/mcf/) by jille. Run `python3 tools/mcf/extract-mcf.py` with a copy of `images.mcf` in the working directory. Repack with `python3 tools/mcf/compress-mcf.py images.mcf images2.mcf Unsorted`.
+- [Startup screens](tools/startup/) by jille. Run `python3 tools/startup/extract-startup_x.boot.py startup_x.boot extracted`, then `python3 tools/startup/compress-startup_x.boot.py startup_x.boot startup2_x.boot extracted`.
+- [GIMP plug-in](tools/gimp/mib2image.py) for MIB boot animations. Requires GIMP with Python 2 support.
+- [Shadow file generator](tools/shadow/generate_shadow.py) by lprot. Run `python3 tools/shadow/generate_shadow.py` in the desired output directory.
 
 ## FAQ (Frequently Asked Questions)
 Q: I already installed Toolbox and want to install new version. Do I need to uninstall the old one? What is a proper way to update?  

@@ -186,13 +186,13 @@ python3 -B tools/offroad/package.py dist
 
 ### 皮肤和启动画面
 
-请在电脑上操作文件副本。图像脚本需要 Pillow。当前 [extract-mcf.py](tools/extract-mcf.py) 从工作目录读取 `images.mcf`，将图片写入 `Unsorted/`。若同目录有 `imageidmap.res`，还会尝试生成按原路径命名的 `Images/`。重新打包时用 [compress-mcf.py](tools/compress-mcf.py) 指定原文件、新文件和图片目录。
+请在电脑上操作文件副本。图像脚本需要 Pillow。当前 [extract-mcf.py](tools/mcf/extract-mcf.py) 从工作目录读取 `images.mcf`，将图片写入 `Unsorted/`。若同目录有 `imageidmap.res`，还会尝试生成按原路径命名的 `Images/`。重新打包时用 [compress-mcf.py](tools/mcf/compress-mcf.py) 指定原文件、新文件和图片目录。
 
 以下命令在仓库根目录解包启动画面，并将修改后的图片打包为新文件。
 
 ```sh
-python3 tools/extract-startup_x.boot.py startup_x.boot extracted
-python3 tools/compress-startup_x.boot.py startup_x.boot startup_new.boot extracted
+python3 tools/startup/extract-startup_x.boot.py startup_x.boot extracted
+python3 tools/startup/compress-startup_x.boot.py startup_x.boot startup_new.boot extracted
 ```
 
 ## 许可
