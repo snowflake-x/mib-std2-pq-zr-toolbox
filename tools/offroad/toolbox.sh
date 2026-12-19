@@ -17,6 +17,13 @@
     same() {
         differences=$(cmp "$1" "$2" 2>&1) && [ -z "$differences" ]
     }
+    save_text() {
+        # P0478T's pdksh provides print, but printf may be absent.
+        # Raw mode preserves backslashes in Java properties.
+        print -r -- "$2" > "$1" || fail "Cannot write ${1##*/}. $3"
+        saved=$(cat "$1") && [ "$saved" = "$2" ] ||
+            fail "Cannot verify ${1##*/}. $3"
+    }
     cleanup() {
         # Only files owned by this add-on. Never touch runHMI.sh.bak or reset hooks.
         rm -f "$flag.armed" "$flag.used" "$localdir/next" "$localdir/session" \
@@ -235,9 +242,12 @@
     out="$base/$session"
     mkdir "$out" && cp "$hmi" "$out/runHMI.before" && same "$hmi" "$out/runHMI.before" ||
         fail "Cannot verify SD backup. No changes."
-    printf '%s\n' "train=$train" "version=$version" "variant=$variant" "hmipq=$pq" "hmizr=$zr" \
-        "isPQVariant_option=$pq_option" > "$out/environment.txt" ||
-        fail "Cannot save HMI details to SD. No changes."
+    save_text "$out/environment.txt" "train=$train
+version=$version
+variant=$variant
+hmipq=$pq
+hmizr=$zr
+isPQVariant_option=$pq_option" "Check SD. No changes."
     echo "Preparing $session - do not interrupt."
     writable_mount
     mkdir "$localdir" || fail "Cannot stage launcher."
@@ -247,8 +257,8 @@
         gzip -dc "$payload" > "$localdir/PQOffroad.jar" &&
         [ -s "$localdir/PQOffroad.jar" ] || fail "Bad payload or insufficient space."
 
-    printf '%s\n' "$config" > "$localdir/bundles.properties" &&
-        chmod 755 "$localdir" && chmod 644 "$localdir/PQOffroad.jar" "$localdir/bundles.properties" ||
+    save_text "$localdir/bundles.properties" "$config" "Launcher unchanged."
+    chmod 755 "$localdir" && chmod 644 "$localdir/PQOffroad.jar" "$localdir/bundles.properties" ||
         fail "Cannot prepare bundle config."
 
     cp -p "$hmi" "$localdir/next" &&

@@ -83,5 +83,9 @@ script
     label   "Enable Offroad Logger"
 
 script
+    value   sys 1 0x0100 "/tsd/etc/persistence/esd/scripts/status_offroad.sh"
+    label   "Offroad Logger Status"
+
+script
     value   sys 1 0x0100 "/tsd/etc/persistence/esd/scripts/deactivate_offroad.sh"
     label   "Disable Offroad Logger"

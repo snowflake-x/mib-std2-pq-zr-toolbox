@@ -119,7 +119,7 @@ Extract the matching official update into `/stock` on the Toolbox SD. Open `Tool
 
 ## PQ offroad logger for CN P0478T
 
-Under `Customization → HMI patches`, enable the [offroad logger](tools/offroad/README.md) while parked. Reboot with the SD card inserted. Disable the logger to restore the launcher, then reboot before removing the card. Logs are in `dump/offroad/`. Tested offline only.
+Under `Customization → HMI patches`, enable the [offroad logger](tools/offroad/README.md) while parked. Reboot with the SD card inserted. Select `Offroad Logger Status` to check SD writes and the latest vehicle samples without stopping the logger. Disable the logger to restore the launcher, then reboot before removing the card. Logs are in `dump/offroad/`. Tested offline only.
 
 [GitHub Actions](.github/workflows/build.yml) builds the base SD package on each push. See the [Chinese release notes](tools/offroad/RELEASE.md).
 

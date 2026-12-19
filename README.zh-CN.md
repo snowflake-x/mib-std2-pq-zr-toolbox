@@ -85,7 +85,7 @@ SD/
 这套脚本针对 `MST2_CN_VW_PQ_P0478T`，兼容 PQ 和 ZR 0478 两套 HMI 启动文件。记录器把 DSI 车辆服务和 HMI 显示模型的值分开存，方便查功率、增压、G 值和温度。日志只能写入 SD1 或 SD2。
 
 1. 停车后插入可写的 Toolbox SD 卡，进入 `Customization → HMI patches → Enable Offroad Logger`。看到 `ARMED` 后保留 SD 卡并完整重启车机。
-2. 首次建议原地记录 30–60 秒，观察方向盘转角是否随操作变化。记录可跨页面进行，约 15 分钟或 24 MiB 后停止写入。
+2. 原地转动方向盘，等 30–60 秒后在同一菜单点 `Offroad Logger Status`。`RECORDING` 表示日志仍在写入，`DSI14: valid` 表示最近一帧车辆动态数据有效。再次点击可刷新，查询不会停止记录。记录可跨页面进行，约 15 分钟或 24 MiB 后停止写入。
 3. **即使已经超时，也要在停车后执行 `Disable Offroad Logger`。** 看到 `RESTORED` 后重启。请保留会话目录中的 `runHMI.before` 启动脚本备份。
 4. 打开 `dump/offroad/<会话号>/`。`DONE` 里有采样统计，`environment.txt` 里有 HMI 版本和启动参数。
 

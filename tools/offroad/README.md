@@ -24,7 +24,24 @@
 3. 停车后选 `Disable Offroad Logger`。用独立脚本的，再运行一次 `toolbox.sh`。录满 15 分钟或 24 MiB 后会自动停写，但还得执行这一步还原启动脚本。
 4. 看到 `RESTORED` 后重启，再正常弹出 SD 卡。每次记录都单独存到 `dump/offroad/<会话号>/`。
 
-## 先看 DONE
+## 停车时查询录制状态
+
+更新本分支的 Toolbox 后，在 `Customization → HMI_patches` 选择 `Offroad Logger Status`。每次点击只读一次当前会话，不会停止记录、修改启动文件或写卡。一般约 1–2 秒出结果，无数据时最多观察 12 秒。再次点击可刷新。
+
+| 屏幕提示 | 含义 |
+| --- | --- |
+| `IDLE` / `ARMED` | 尚未启用 / 已准备好，留卡完整重启 |
+| `NOT STARTED` / `STARTING` | 尚未开始写入或文件还未就绪。车机启动后最多等 120 秒找卡，再查一次 |
+| `RECORDING` | 观察到当前会话的日志在增长。即使只有界面数据或状态计数在变化，也会显示此状态 |
+| `NO PROGRESS` | 观察期间日志没有增长。保留卡再查询，持续无变化时停车停用并检查日志 |
+| `SD MISSING` / `DUPLICATE` | 未找到会话对应的卡 / 两个卡槽出现相同会话 |
+| `DONE` / `FAILED` | 已结束并显示统计 / 记录失败并显示异常。仍需执行停用还原 |
+
+`DSI14` 对应车辆动态数据。`valid` 表示最近一帧有效，`invalid` 表示该帧无效，`no frames` 表示没读到完整帧，`old frame` 表示该帧比最新日志时间早了 10 秒以上。`Valid samples` 为累计有效帧数，约每 10 秒刷新。时长由车机日志时间估算，校时可能影响读数。
+
+`Steering` 按原厂界面换算转角，`Oil` 是最近上报的油温，`Power` 和 `Abs` 是车辆服务上报的功率和绝对增压压力。缺值或无效时显示 `--`。有效帧中的 0 会保留，单凭这个数无法判断该车是否支持相应字段。
+
+## 结束后看 DONE
 
 `RESTORED` 只说明启动脚本已还原。要确认有没有录到，打开卡上的 `DONE`。`valid14` 大于 0，且 `Wheel changed` 为 `yes`，表示记录器收到了有效数据并且转角有变化。
 
@@ -52,6 +69,8 @@
 
 ## 启动改动与恢复
 
+如果旧版提示 `Cannot save HMI details to SD. No changes.`，且已生成 `runHMI.before` 和空的 `environment.txt`，说明启用过程停在写入环境信息这一步。新版使用车机 ksh 内置的 `print`，写入后会读回核对。若提示 `Cannot write environment.txt` 或 `Cannot verify environment.txt`，先检查 SD 卡写保护、剩余空间和文件系统。未看到 `ARMED` 时无需为记录器重启。
+
 pq.5 允许 PQ 和 ZR 模块信息并存，也不再按变体注释判断机型。能读到软件版本串时，必须是 `MST2_CN_VW_PQ_P0478T`。读不到时，脚本会查 `hmipq.info` 的 `4478045` 或 `hmizr.info` 的 `4478046`。两套启动脚本的版本都是 `H29.319.93`。
 
 启用时，脚本把 `/tsd/hmi/runHMI.sh` 备份到 SD 卡的 `runHMI.before`，再短暂挂载系统分区为可写。原脚本、记录器 JAR 和独立的组件配置保存在 `/tsd/hmi/.pq-offroad/`。记录器占用 77 号，插在普通自启动列表末尾的 `StartupManager`（15 号）前面。77 号已占用、列表不唯一或末项不对，都会在写系统前退出。原始 JXE、全局组件配置和其他插件的 `.bak` 文件保持不变。
@@ -62,6 +81,6 @@ pq.5 允许 PQ 和 ZR 模块信息并存，也不再按变体注释判断机型�
 
 `python3 -B tools/offroad/build.py --ci` 需要 JDK 21 和 ksh。测试会模拟 DSI 回调、写卡、启用和还原，并把每个 class 与原厂类库环境下的编译结果逐字节比对。
 
-改过 Java 或启动脚本后，运行 `python3 -B tools/offroad/build.py` 重新生成独立包，并同步两套 GEM 菜单和校验清单。构建会读取本地解包的 P0478T 模块，以及 `firmware/hmi-lab/` 下的 `MIBHMI.jar` 和 `platform.jar`。使用 J9 Foundation 1.1 API，输出 class 版本 47。
+改过 Java 或启动脚本后，运行 `python3 -B tools/offroad/build.py` 重新生成独立包，并同步两套 GEM 菜单和校验清单。构建会读取本地解包的 P0478T 模块，以及 `.firmware-work/hmi-lab/` 下的 `MIBHMI.jar` 和 `platform.jar`。使用 J9 Foundation 1.1 API，输出 class 版本 47。
 
 `python3 -B tools/offroad/package.py dist` 从 Git 的 `HEAD` 生成 Actions 使用的基础包和 SHA-256 校验文件。基础包包含记录器。AAtoKombi 另见[本地编译](../aatokombi/README.md#本地编译)。

@@ -31,6 +31,8 @@ def test_launcher(tmp, hmi, script, payload, esd):
     code = code.replace("mount -t qnx6 -o remount,", "echo ").replace("/dev/hd0t177 /", f">> {log}")
     code = re.sub(r"(?m)^(\s*)sync$", r"\1:", code)
     assert "/tsd/" not in code and "/dev/hd" not in code and "mount -t" not in code
+    # The P0478T pdksh has print but no printf. Host ksh93 has both.
+    code = "printf() { return 127; }\n" + code
     (sd / "toolbox.sh").write_text(code)
 
     def run(expect, menu=None):
@@ -90,9 +92,26 @@ def test_launcher(tmp, hmi, script, payload, esd):
     launcher.write_text(mixed)
     custom = re.sub(rb"(?m)^Bundle\.Startup\.Autostart = [^\n]+",
                     b"  Bundle.Startup.Autostart=1, 19, 10, 23, 15  ", stock)
-    custom += b"\n# 77 is free\nBundle.Name.177 = Other\n"
+    custom += b"\n# 77 is free\\nkeep literal escapes\\t\\c\nBundle.Name.177 = Other\n"
     config.write_bytes(custom)
     zr.write_text('Version = "4478046"\n')
+    # Redirection can succeed while the command fails or writes a short file.
+    # Neither failure may reach the system remount or leave an armed session.
+    for body, message in (("return 1", "Cannot write environment.txt"),
+                          ("echo truncated", "Cannot verify environment.txt")):
+        (sd / "toolbox.sh").write_text("print() { " + body + "; }\n" + code)
+        run(message)
+        assert not log.exists() and launcher.read_text() == mixed and not local.exists()
+        assert not list((sd / "dump/offroad").glob("*/ARMED"))
+    # A failed private configuration write must clean up and remount read-only.
+    short_config = 'print() { case "$3" in train=*) command print "$@" ;; *) echo truncated ;; esac; }\n'
+    (sd / "toolbox.sh").write_text(short_config + code)
+    run("Cannot verify bundles.properties")
+    assert log.read_text().splitlines() == ["rw", "ro"]
+    assert not local.exists() and launcher.read_text() == mixed and config.read_bytes() == custom
+    assert not list((sd / "dump/offroad").glob("*/ARMED"))
+    (sd / "toolbox.sh").write_text(code)
+    print("PASS  no printf, failed and short SD writes, private config rollback")
     run("ARMED -")
     session = (local / "session").read_text().strip()
     env = (sd / "dump/offroad" / session / "environment.txt").read_text().splitlines()

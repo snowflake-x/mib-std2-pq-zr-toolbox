@@ -101,7 +101,7 @@ def sync_menu(script, payload):
         ESD / "mibstd2-hmipatches.esd": (menu / "mibstd2-hmipatches.esd").read_bytes(),
         ESD / "scripts/util_offroad.sh": script,
     }
-    for action in ("activate", "deactivate"):
+    for action in ("activate", "status", "deactivate"):
         name = ESD / "scripts" / f"{action}_offroad.sh"
         files[name] = (ROOT / CPU / name).read_bytes()
     (ROOT / "custom/java/PQOffroad.jar.gz").write_bytes(payload)
@@ -157,6 +157,8 @@ def build(tmp, ci):
     from test.launcher import test_launcher
     script = (HERE / "toolbox.sh").read_bytes()
     test_launcher(tmp, hmi, script, payload, ROOT / CPU / ESD)
+    from test.status import test_status
+    test_status(tmp, ROOT / CPU / ESD)
     if ci:
         # Never distribute the API doubles. Require byte-for-byte class parity
         # with the build made against the real J9 Foundation and HMI libraries.
