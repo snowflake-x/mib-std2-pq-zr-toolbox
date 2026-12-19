@@ -191,7 +191,8 @@ def package(output, with_aatokombi=False, local_menu=False, climate=None, lang=N
         require(archive.testzip() is None, "Corrupt SD package")
         require({name: archive.read(name) for name in archive.namelist()} == files, "Changed bytes")
     line = f"{sha256(artifact.read_bytes()).hexdigest()}  {artifact.name}"
-    checksum.write_text(line + "\n")
+    # sha256sum on Unix treats a Windows CR as part of the ZIP filename.
+    checksum.write_bytes((line + "\n").encode("ascii"))
     print(line)
 
 

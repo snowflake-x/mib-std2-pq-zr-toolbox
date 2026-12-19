@@ -13,6 +13,8 @@ def test_languages(output):
     subprocess.run(command, check=True)
     for lang in ("en", "zh-CN"):
         subprocess.run([*command, "--lang", lang], check=True)
+        name = f"MIBSTD2_Toolbox-PQ-P0478T-{lang}.zip"
+        assert (output / (name + ".sha256")).read_bytes().endswith(f"  {name}\n".encode())
 
     base = output / "MIBSTD2_Toolbox-PQ-P0478T"
     assert base.with_suffix(".zip").read_bytes() == (output / f"{base.name}-en.zip").read_bytes()
