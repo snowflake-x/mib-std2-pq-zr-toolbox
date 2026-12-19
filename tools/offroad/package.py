@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Package HEAD, optionally adding the two locally built AAtoKombi JARs."""
+"""Package the Toolbox from HEAD with an optional menu language and local add-ons."""
 from argparse import ArgumentParser
 from hashlib import sha1, sha256
 from io import BytesIO
 from pathlib import Path
 import gzip
+import json
 import re
 import subprocess
 import sys
@@ -16,6 +17,9 @@ from common.firmware_paths import ROOT, output_path
 
 DIRECTORY = "cpu/onlineservices/1/default/"
 ESD = "tsd/etc/persistence/esd/"
+GEM_ROOTS = (DIRECTORY, "toolbox/gem/" + DIRECTORY)
+LOCALES = Path(__file__).with_name("locales")
+LANGUAGES = ("en", *sorted(path.stem for path in LOCALES.glob("*.json")))
 FILE = re.compile(r'FileName = "/([^"]+)"\s+FileSize = "(\d+)"\s+Checksum = "([0-9a-f]{40})"')
 CLIMATE_SCRIPTS = tuple(f"scripts/{action}_climate.sh" for action in ("install", "uninstall", "status", "util"))
 CONTENTS = ("cpu", "custom", "toolbox", "metainfo2.txt", "install.sh", "LICENSE", "README.md",
@@ -37,8 +41,8 @@ def check(files):
         require(not {"firmware", "stock"}.intersection(parts) and
                 not parts[-1].endswith((".tar.gz", ".7z", "-sd.zip")),
                 f"Unexpected firmware payload in Toolbox: {name}")
-    for root in (DIRECTORY, "toolbox/gem/" + DIRECTORY):
-        main = files[root + ESD + "mibstd2-main.esd"].decode("ascii")
+    for root in GEM_ROOTS:
+        main = files[root + ESD + "mibstd2-main.esd"].decode("utf-8")
         require(f'Toolbox {tag}"' in main and
                 re.findall(r"^# Version:\s*(\S+)", main, re.M) == [tag[1:]],
                 f"Toolbox menu or system info version differs from {tag} in {root}")
@@ -136,10 +140,12 @@ def add_local_climate(files, addon):
             require(files[path], f"Empty Climate resource: {path}")
 
 
-def package(output, with_aatokombi=False, local_menu=False, climate=None):
+def package(output, with_aatokombi=False, local_menu=False, climate=None, lang=None):
     suffix = "-AAtoKombi" if with_aatokombi else ""
     if climate:
         suffix += "-Climate"
+    if lang:
+        suffix += "-" + lang
     artifact = output_path(output / f"MIBSTD2_Toolbox-PQ-P0478T{suffix}.zip")
     checksum = output_path(artifact.with_suffix(".zip.sha256"))
     source = subprocess.check_output(["git", "archive", "--format=tar", "HEAD", "--", *CONTENTS], cwd=ROOT)
@@ -166,10 +172,14 @@ def package(output, with_aatokombi=False, local_menu=False, climate=None):
                     "tools/offroad/README.md"):
             files[key] = (ROOT / key).read_bytes()
     check(files)
-    if with_aatokombi:
-        add_local_aatokombi(files)
+    # Optional payload checks compare the original, untranslated launchers.
     if climate:
         add_local_climate(files, climate)
+    if lang and lang != "en":
+        localize(files, lang)
+        check(files)
+    if with_aatokombi:
+        add_local_aatokombi(files)
     output.mkdir(parents=True, exist_ok=True)
     # Fixed dates and stored entries keep the published SHA identical on macOS and Linux.
     with ZipFile(artifact, "w") as archive:
@@ -185,11 +195,80 @@ def package(output, with_aatokombi=False, local_menu=False, climate=None):
     print(line)
 
 
+def localize(files, lang):
+    catalog = json.loads((LOCALES / f"{lang}.json").read_text(encoding="utf-8"))
+    for root in GEM_ROOTS:
+        for path, data in files.items():
+            if not path.startswith(root + ESD):
+                continue
+            if path.endswith(".esd"):
+                files[path] = translate_menu(data, catalog["menu"])
+            elif path.endswith(".sh"):
+                files[path] = translate_script(data, catalog["script"])
+        update_manifest(files, root)
+    for path in ("install.sh", "toolbox/scripts/util_update.sh"):
+        files[path] = translate_script(files[path], catalog["script"])
+    update_offroad_zip(files)
+
+
+def translate_menu(data, messages):
+    # Screen names link parent and child pages. Only display fields may change.
+    def translate_string(item):
+        # The version suffix is generated from VERSION on every release.
+        source, separator, version = item[1].partition(" v")
+        if source == "Welcome to MIB STD2 PQ/ZR Toolbox":
+            return '"' + messages[source] + separator + version + '"'
+        return '"' + messages.get(item[1], item[1]) + '"'
+
+    def translate_field(match):
+        return re.sub(r'"([^"]*)"', translate_string, match[0])
+
+    fields = r"(?im)^[ \t]*(?:label|entry|columns)[ \t]+[^\r\n]*"
+    return re.sub(fields, translate_field, data.decode()).encode()
+
+
+def translate_script(data, messages):
+    # Some echoes generate shell code or protocol records. Match complete quoted
+    # messages only, preserving the original quote style and variable expansions.
+    def replace(match):
+        command, quote, source = match.groups()
+        return command + quote + messages.get(source, source) + quote
+
+    pattern = r"""(\b(?:echo(?:[ \t]+-[ne]+)?|fail|report)[ \t]+)(["'])([^\r\n]*?)\2"""
+    return re.sub(pattern, replace, data.decode()).encode()
+
+
+def update_manifest(files, root):
+    # QNX manifests use CRLF and count encoded bytes, including line endings.
+    def record(match):
+        data = files[root + match[1]]
+        return (f'FileName = "/{match[1]}"\r\nFileSize = "{len(data)}"\r\n'
+                f'Checksum = "{sha1(data).hexdigest()}"')
+
+    path = root + "hashes.txt"
+    files[path] = FILE.sub(record, files[path].decode("ascii")).encode("ascii")
+
+
+def update_offroad_zip(files):
+    # The standalone copy must match the menu launcher byte for byte.
+    path = "tools/offroad/PQ-Offroad-P0478T.zip"
+    output = BytesIO()
+    with ZipFile(BytesIO(files[path])) as source, ZipFile(output, "w") as target:
+        for info in source.infolist():
+            if info.filename == "toolbox.sh":
+                data = files[DIRECTORY + ESD + "scripts/util_offroad.sh"]
+            else:
+                data = source.read(info)
+            target.writestr(info, data)
+    files[path] = output.getvalue()
+
+
 if __name__ == "__main__":
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path, nargs="?", default=ROOT / "dist")
+    parser.add_argument("--lang", choices=LANGUAGES, help="Build a language-suffixed ZIP (default: original English ZIP)")
     parser.add_argument("--with-aatokombi", action="store_true", help="Include the locally built CN PQ pair")
     parser.add_argument("--local-menu", action="store_true", help="Use local navigation, Climate and Offroad menus")
     parser.add_argument("--with-climate", type=Path, help="Include resources from a local PQ-Climate-SD.zip")
     args = parser.parse_args()
-    package(args.output, args.with_aatokombi, args.local_menu, args.with_climate)
+    package(args.output, args.with_aatokombi, args.local_menu, args.with_climate, args.lang)

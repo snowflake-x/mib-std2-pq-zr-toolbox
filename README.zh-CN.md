@@ -174,6 +174,23 @@ flowchart TD
 
 ## 开发与构建
 
+### 选择工具箱语言
+
+在仓库根目录运行以下任一命令。每次只生成所选语言的安装包和对应的 SHA-256 校验文件。
+
+```sh
+python3 -B tools/offroad/package.py dist --lang zh-CN
+python3 -B tools/offroad/package.py dist --lang en
+```
+
+文件名分别以 `-zh-CN.zip` 和 `-en.zip` 结尾。省略 `--lang` 时沿用原英文包和原文件名。语言选项也可与 `--with-aatokombi`、`--with-climate` 搭配。换语言时用目标语言包更新工具箱，车机上没有语言开关。
+
+中文版使用 UTF-8，尚未实车验证 GEM 的中文字形和行宽。建议保留英文包。页面标识（如 `MIB_Info`）、按键名、诊断状态码、原厂扩展菜单和独立插件的内部输出保留原文。
+
+英文菜单和脚本直接作为原文。[简体中文词表](tools/offroad/locales/zh-CN.json) 的 `menu` 对应显示文字，`script` 对应脚本的完整提示语。打包时读取本地词表，在内存中更新两套 GEM 文件及其校验清单，未匹配的内容保留原文。修改词条时保留变量和转义符，运行 `python3 -B tools/offroad/test/package_languages.py` 检查成品。
+
+### 构建与测试
+
 仓库根目录的 `tools/` 存放电脑端工具。车机绿菜单脚本位于 [ESD 脚本目录](cpu/onlineservices/1/default/tsd/etc/persistence/esd/scripts/)，旧版 GEM 的安装副本位于 [toolbox/gem/](toolbox/gem/)。修改菜单或脚本时需要同步两套文件和对应的 `hashes.txt`。
 
 使用 Python 3、JDK 21 和 ksh，在仓库根目录执行以下命令即可复现无原厂固件的离线测试和打包流程。请配置 `JAVA_HOME` 指向 JDK 21。
