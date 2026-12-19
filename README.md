@@ -1,192 +1,53 @@
-# MIB STD2 Toolbox
+# MIB STD2 Toolbox for PQ and ZR
 
-[PQ add-ons and build guides (Chinese)](tools/README.md)
+**English** · [简体中文](README.zh-CN.md) · [Plugins and desktop tools](tools/) · [GitHub Actions](https://github.com/snowflake-x/mib-std2-pq-zr-toolbox-cn/actions/workflows/build.yml)
 
-**English** · [简体中文](https://github.com/snowflake-x/mib-std2-pq-zr-toolbox/blob/master/README.zh-CN.md)
+MIB STD2 Toolbox adds a `MIBSTD2_Toolbox` entry to the Green Engineering Menu (GEM) on TechniSat and Preh head units. It lets you inspect system information, back up files, customize the interface and restore saved resources.
 
-⚠️ **This toolbox version is only compatible with MIB STD2 PQ/ZR Technisat/Preh units and is NOT COMPATIBLE with MIB2 STD Delphi and MIB2 HIGH Harman units!** ⚠️
+This fork of [olli991’s Toolbox](https://github.com/olli991/mib-std2-pq-zr-toolbox) adds English and Simplified Chinese builds and extensions for the Chinese-market Volkswagen PQ platform. The base package and optional plugins have different firmware requirements.
 
-For MIB2 HIGH see the [jilleb/mib2-toolbox](https://github.com/jilleb/mib2-toolbox) or even better [Mr-MIBonk/M.I.B._More-Incredible-Bash](https://github.com/Mr-MIBonk/M.I.B._More-Incredible-Bash) project
+## Compatibility
 
-## Disclaimer
-WE ARE NOT RESPONSIBLE FOR ANY DAMAGE OF YOUR UNIT. YOU ARE DOING EVERYTHING AT YOUR OWN RISK! READ THIS README, USE YOUR BRAIN AND BE CAREFUL!
+- **Supported hardware** includes TechniSat and Preh MIB STD2 PQ and ZR units. Delphi MIB2 STD and Harman MIB2 HIGH are incompatible.
+- **Firmware** can be identified by holding **MENU** and opening `Service Mode → Software Update`. Check the full train, such as `MST2_CN_VW_PQ_P0478T`, against the manufacturer and part number on the unit label.
+- **GEM** requires developer mode in the adaptations of control unit 5F. The GEM version appears in the upper left corner of `Testmode → Green Engineering Menu`.
 
-![Toolbox-v1 3](https://github.com/olli991/mib-std2-pq-zr-toolbox/assets/55631413/b763b862-f0c9-4237-a01e-6f59b1379102)
+**Back up the unit before making changes.** Work while parked and keep the power supply stable. An interrupted write or incompatible system file can leave the unit unable to start.
 
-## Requirements
-- Train MST2_XX_XX_XX_X0XXXT, where X=any character (to see the train press and long hold MENU button, then press "Software Update")
-- Green Engineering Menu (developer mode) enabled in adaptations of block 5F. Use any OBD2 adapter and software that can enable it.
-- Empty FAT32 formatted SD card or soldering skills + USB flashdrive, with enough space to save your backups. Everything bigger than 1GB is recommended
-- **IMPORTANT!** Read FAQ at the bottom of this file!
+## Get the Toolbox
 
-## How to install from SD card via "Service Mode" on units with navigation (units with two SD slots)
-**NOTE:** SD installation method is NOT possible on units with part numbers 5C0035684F (aka variant 17222) and 5F003587*/5QA035874* (aka variants 47213, 47214, 47215, 47216).
-Metainfo2.txt of the Toolbox does not contain these variant numbers. Metainfo2.txt cannot be edited because has digital signature at the end of the file.  
-You may try to install Toolbox onto these variants of units with USB2HSD cable. The ONLY 100% working way of installing Toolbox on these variants is connecting of USB SD card reader to eMMC chip via needles or soldering.
-1. Unzip `MIBSTD2-Toolbox-vX.X.X.zip` to the root of SD card.
-2. **IMPORTANT!** If your firmware is version 01xx or 02xx having GEM (Green Engineering Menu) version 3.x, you must use special edition of Toolbox to update it. To do this, replace `cpu` folder in the root of the SD card with `cpu` folder from `\toolbox\gem` folder. If GEM is version 4.x+, skip this step.
-3. Turn on ignition and insert SD card into SD1 slot of the unit
-4. Press and hold MENU button to open `Service Mode -> Software Update` and install `MIBStd2_Online_Approval`.
-5. Open Green Engineering Menu and have fun 🙂
+Open [Build Toolbox SD package](https://github.com/snowflake-x/mib-std2-pq-zr-toolbox-cn/actions/workflows/build.yml), select **Run workflow** and choose `en` or `zh-CN`. Download the artifact from the completed run and extract the outer archive. The installer is the inner `MIBSTD2_Toolbox-*.zip` with a matching `.sha256` file. GitHub source archives are unsuitable for installation.
 
-## How to install if you already have serial console or telnet access to your unit
-**IMPORTANT!** By default console/telnet access on all units is disabled and you first need to install Toolbox to enable it!
-1. Unzip `MIBSTD2-Toolbox-vX.X.X.zip` to the root of SD card or USB drive
-2. Delete `metainfo2.txt`, this helps to avoid endless reading spinner when connecting USB drive to the unit.
-3. Login via console/telnet as root/root
-4. Insert SD card or connect USB drive to the unit
-5. Enter `mount` to see where inserted card/connected drive is mounted. Usually /media/mp000 is slot SD1, /media/mp001 slot SD2, /media/mp002 port USB1 and so on.
-6. Run `ksh /media/mp000/install.sh` to install the toolbox. Old GEM will be automatically updated if found.
-7. Open Green Engineering Menu and have fun 🙂
+Each package contains one menu language. To change it, update the Toolbox with the other package. Automatic builds use English. Chinese font coverage and layout still need verification on the head unit.
 
-## How to install without soldering with USB2HSD cable
-[Read in mibwiki.one](https://mibwiki.one/doc/mib-std2-toolbox-installation-via-usb2hsd-cable-aka-solderless-method-0Xzt03EC4d)
+## Installation and updates
 
-## How to install with USB SD card reader soldered to eMMC chip by using QNX Virtual Machine
-1. Unzip `MIBSTD2-Toolbox-vX.X.X.zip` to the root of any USB flash drive. Eject and physically disconnect all USB drives.
-2. Start Neutrino 6.5 Virtual Machine, insert USB SD card reader into any USB port of the PC/laptop and allow to connect to VM
-3. Insert the USB flash drive with the Toolbox to any USB port of PC/laptop and allow to connect to VM
-4. Inside VM, open Utilities->Terminal and enter `mount` to see where USB drive with Toolbox is mounted. Normally it will be /fs/usb1.
-5. Enter `ksh /fs/usb1/install.sh`
-   - **If you encounter VM freezes or I/O errors while copying:** try to create an .iso (via `AnyToIso Lite` as example) from the contents of the toolbox and mount the iso via CD drive. You can then run `ksh /fs/cd0/install.sh`! - OR - use the eMMC backup method.
-7. Turn off VM assemble back the unit, Open Green Engineering Menu and have fun 🙂
-NOTE: If you do not want to use USB drive but have sshd running inside of the VM and have WinSCP access, just copy `MIBSTD2-Toolbox-vX.X.X.zip` content to into `/tmp` folder inside VM. And run `ksh /tmp/install.sh`
+Extract the installer to the root of a writable FAT32 SD card. Check that `cpu/`, `toolbox/`, `custom/` and `metainfo2.txt` are directly at the root. Leave at least 1 GB free for backups.
 
-## How to install into eMMC backup image with QNX Virtual Machine
-1. Unzip `MIBSTD2-Toolbox-vX.X.X.zip` to the root of any USB flash drive. Eject and physically disconnect all USB drives.
-2. Make eMMC dump from the unit into raw format for example with USB Image Tool
-3. Convert backup image to VMDK format `qemu-img convert -f raw backup.img -O vmdk backup.vmdk`, add it to Neutrino 6.5 Virtual Machine and start it
-4. Insert the Toolbox USB flash drive to any USB port of PC/laptop and allow to connect to VM
-5. Inside VM, open Utilities->Terminal and enter `mount` to see where USB drive with Toolbox is mounted. Normally it will be /fs/usb0 or /fs/hd10-dos-1.
-6. Run `ksh /fs/usb0/install.sh` or `ksh /fs/hd10-dos-1/install.sh`
-   - **If you encounter VM freezes or I/O errors while copying:** try to create an .iso (via `AnyToIso Lite` as example) from the contents of the toolbox and mount the iso via CD drive. You can then run `ksh /fs/cd0/install.sh`!
-8. Turn off VM and convert VMDK back to raw `qemu-img convert -f vmdk backup.vmdk -O raw new_backup.img`
-9. Flash new_backup.img back into eMMC chip, assemble back the unit, Open Green Engineering Menu and have fun 🙂
-NOTE: If you do not want to use USB drive but have sshd running inside of the VM and have WinSCP access, just copy `MIBSTD2-Toolbox-vX.X.X.zip` content to into `/tmp` folder inside VM. And run `ksh /tmp/install.sh`
+**First installation** on compatible dual-slot navigation units uses SD1 and `Service Mode → Software Update → MIBStd2_Online_Approval`. For firmware 01xx or 02xx with GEM 3.x, first replace the card’s root `cpu/` directory with `toolbox/gem/cpu/`. Skip this replacement for GEM 4.x and later.
 
-## How to use the toolbox to do customizations
-1. Use `dump` menu to copy files from unit's filesystem into corresponding `dump` subfolder on SD card or USB drive
-2. Modify those files as you wish and copy into corresponding `custom` subfolder on SD card or USB drive
-3. Use `customization` menu to copy modified files back to unit's filesystem  
+Some variants, including 5C0035684F and certain 5F003587* and 5QA035874* units, may reject SD installation. If the update is unrecognized or incompatible, stop and leave the signed manifest unchanged. See [alternative installation methods and troubleshooting](INSTALL.md) for single-slot units and other installation options.
 
-NOTE: Every time you copy files to the unit, scripts will make a backup of original files to `backup` folder on SD card/USB drive. Any time later you can use `restore` functions to revert changes.
+**Updates** replace the existing Toolbox menus and scripts. Back up custom files first. Choose `MIBSTD2_Toolbox → Update_and_Uninstall → Update Toolbox from SD card or USB drive` without uninstalling. Reopen GEM and check the welcome screen version.
 
-⚠️ **DO NOT TOUCH FILES IN THE BACKUP FOLDER!!** ⚠️
+**Removal** deletes the Toolbox menus and scripts. Restore any modified files and settings separately before uninstalling.
 
-### Menu overview
-```
-mibstd2_toolbox
-+---about
-|   +---disclaimer                               # Disclaimer and mentioning of involved people
-|   +---history                                  # Version history of the toolbox
-|
-+---customization                                # Customization features
-|   +---adaptation                               # View and change adaptation of the unit
-|       +---car_bap_device_list
-|       +---car_can_device_list
-|       +---car_device_bus
-|       +---car_menu_operations
-|   +---advanced                                 # Replacing of different system files HMI etc
-|   +---greenmenu                                # Import custom GreenMenus and scripts
-|   +---mirror-link                              # Unlock apps while driving
-|   +---navi                                     # Unlock SD card usage from every brand and more
-|   +---remap_buttons                            # Remap buttons on your unit to another function
-|   +---skins                                    # Modify skins
-|   +---sounds                                   # Modify ringtones and system sounds
-|
-+---dump                                         # Dumps various data to SD card
-|
-+---mib_info                                     # Hardware infos about your MIB STD2
-|
-+---network                                      # Telnet activation and more
-|
-+---tools                                        # Tools and patches of SWDL, SWAP, CP etc
-|
-+---update_and_uninstall                         # Allows to update & uninstall the Toolbox
-|   +---Update Toolbox from SD card or USB drive # Updates Toolbox
-+   +---Uninstall Toolbox                        # Completely uninstalls Toolbox
-```
+## Plugins and desktop tools
 
-## AAtoKombi for CN PQ P0478T
+The [plugin directory](tools/) lists supported versions, installation guides, build requirements and recovery instructions. A menu entry alone does not mean its optional files are included in the base package.
 
-The Actions ZIP includes the installer and log export scripts. The plugin itself is built locally. For Android Auto or Baidu CarLife turn prompts, [build the two JARs](tools/aatokombi/README.md#本地编译) and run `python3 tools/offroad/package.py dist/local --with-aatokombi`.
+| Directory | Purpose |
+| --- | --- |
+| [Firmware comparison](tools/firmware-diff/) | Compare installed files against stock firmware |
+| [Offroad logger](tools/offroad/) | Record vehicle data and values shown by the power monitor |
+| [AAtoKombi](tools/aatokombi/) | Display navigation prompts in the instrument cluster |
+| [PQ Climate](tools/climate/) | Experimental climate control interface for PQ |
+| [Desktop tools](tools/#电脑端工具) | Work with skins, startup graphics and HMI resources |
 
-Tested offline on CN PQ P0478T with PQ and ZR HMI files. CarLife support is experimental and does not include distance or maps. Export the CarLife log before rebooting.
+## Build from source
 
-The [AAtoKombi adaptation](tools/aatokombi/README.md) follows [MrGame11's original](https://github.com/MrGame11/mib-std2-AAtoKombi) under [CC BY-NC 4.0](tools/aatokombi/LICENSE.md). The Toolbox retains its [MIT license](LICENSE).
+From a Git checkout with Python 3, run `python3 -B tools/offroad/package.py dist --lang en` or substitute `zh-CN`. The packager reads the base files from Git `HEAD`, applies the selected [translations](tools/offroad/locales/zh-CN.json) and verifies both GEM manifests. See the [build workflow](.github/workflows/build.yml) for automated tests.
 
-## Compare installed drivers and JARs with stock firmware
+## License
 
-Extract the matching official update into `/stock` on the Toolbox SD. Open `Tools → Firmware_compare → Compare drivers and JARs`. The tool reads CPU module archives and writes reports to `/dump/firmware-diff/`. It runs separately from the HMI and needs no reboot. See the [SD layout, standalone option and scope](tools/firmware-diff/README.md). Tested offline with the CN PQ P0478T package.
-
-## PQ Climate for CN P0478T
-
-The [experimental PQ Climate add-on](tools/climate/SD.md) shares the HMI launcher with the logger. Disable the logger first. Under `Customization → HMI patches`, use `Install PQ Climate`, `Uninstall PQ Climate` or `PQ Climate Status`. Installation requires the locally built `PQClimate/` folder on SD. Status works without a card.
-
-## PQ offroad logger for CN P0478T
-
-Under `Customization → HMI patches`, enable the [offroad logger](tools/offroad/README.md) while parked. Reboot with the SD card inserted. Select `Offroad Logger Status` to check SD writes and the latest vehicle samples without stopping the logger. Disable the logger to restore the launcher, then reboot before removing the card. Logs are in `dump/offroad/`. Tested offline only.
-
-[GitHub Actions](.github/workflows/build.yml) builds the base SD package on each push. See the [Chinese release notes](tools/offroad/RELEASE.md).
-
-## Desktop tools
-
-- [MCF skins](tools/mcf/) by jille. Run `python3 tools/mcf/extract-mcf.py` with a copy of `images.mcf` in the working directory. Repack with `python3 tools/mcf/compress-mcf.py images.mcf images2.mcf Unsorted`.
-- [Startup screens](tools/startup/) by jille. Run `python3 tools/startup/extract-startup_x.boot.py startup_x.boot extracted`, then `python3 tools/startup/compress-startup_x.boot.py startup_x.boot startup2_x.boot extracted`.
-- [GIMP plug-in](tools/gimp/mib2image.py) for MIB boot animations. Requires GIMP with Python 2 support.
-- [Shadow file generator](tools/shadow/generate_shadow.py) by lprot. Run `python3 tools/shadow/generate_shadow.py` in the desired output directory.
-
-## FAQ (Frequently Asked Questions)
-Q: I already installed Toolbox and want to install new version. Do I need to uninstall the old one? What is a proper way to update?  
-A: No, you do not need to uninstall. Simply do `update_and_uninstall->Update Toolbox from SD card or USB drive`
-
-Q: I got unit with part number X. How to know if that is Technisat/Preh/Delphi/Harman?  
-A: Google that part number in picture mode and take a look at the label or look for the letter in software version string.  
-For example MST2_EU_SK_ZR_P0478T. Letter T at the end means it's Technisat/Preh. If there is no letter it's Harman, correspondingly D=Delphi.
-
-Q: Is Toolbox compatible with non Navi (single SD slot) units?  
-A: Yes, but to install you need to use USB2HSD cable or eMMC soldering method or console/telnet installation method.
-
-Q: I installed Toolbox from SD but when I try to use it does nothing and prints errors!  
-A: Your fw is 01xx/02xx with GEM 3.5. Read installation steps carefully!
-
-Q: Why Toolbox does not work with GEM 3.5 or lower?  
-A: GEM 3.5 and lower cannot run scripts
-
-Q: Where to find GEM (Green Egineering Menu) version?  
-A: In the top left corner of the Green Engineering Menu screen.
-
-Q: I already have the Toolbox installed and want to update my firmware from 02xx/03xx to 04xx/05xx/06xx etc version. Will Toolbox remain installed after the update?  
-A: Yes, but you need to update fw manually via `Testmode->SWDL->Software Download Manual Download->Start Download`.  
-Tap on "Select all", open `cpu` or `cpuplus` folder there and untick `esd_sec` module and start the update.  
-If you forget to untick `esd_sec`, the update will clean /tsd/etc/persistence/esd folder and delete the toolbox.
-
-Q: How to make screenshots?  
-A: Press and hold MEDIA key until you hear confirmation sound
-
-Q: Where to find screenshots?  
-A: In the root folder of SD card. Use `tools->Move screenshots from root of all drives to the Toolbox drive` to collect them in `screenshots` folder on the Toolbox drive.
-
-Q: After Toolbox installation I got OBD error 1556. How to fix it?  
-A: Usually just running `Tools->Clean SWDL history and keep only non-duplicated FW updates` helps. Then reboot the unit and clear OBD2 error.  
-If the error is still there, long press MENU and enter `Testmode->Green Engineering Menu->debugging->additional debug destination`.
-Select where to save the log onto SD or USB. Open the log from SD/USB and look for strings like `SW incompatible`. They will contain the reason of the error.
-
-Q: Can I make eMMC backup of my unit?  
-A: Yes, use `dump->eMMC content (exFAT/NTFS SD card/USB drive + ~7.3 GB free space required)` menu.  
-As most of the units have 7.3 GB eMMC chips, FAT32 formatted media cannot be used because of 4 GB max filesize limitation.
-Also it is strongly recommended to use exFAT/NTFS formatted SD card because USB port on MIB STD2 is capped to 5 MB/s.
-Class 10 SD card allows to achieve the dump speed upto 10 GB/s so the process finishes in just ~15 minutes :)
-
-Q: Which firmware trains are currently supported for direct SWDL/SWAP/CP patching?  
-A: Look lists for SWDL [here](https://github.com/olli991/mib-std2-pq-zr-toolbox/blob/master/cpu/onlineservices/1/default/tsd/etc/persistence/esd/scripts/patch_swdl.sh)
-SWAP [here](https://github.com/olli991/mib-std2-pq-zr-toolbox/blob/master/cpu/onlineservices/1/default/tsd/etc/persistence/esd/scripts/patch_swap.sh)
-, and CP [here](https://github.com/olli991/mib-std2-pq-zr-toolbox/blob/master/cpu/onlineservices/1/default/tsd/etc/persistence/esd/scripts/patch_cp.sh)  
-
-Q: Which firmware is supported on button remapping?  
-A: You can see this in the files, look for the commented sections. List for:
-Traffic -> App [here](https://github.com/olli991/mib-std2-pq-zr-toolbox/blob/master/cpu/onlineservices/1/default/tsd/etc/persistence/esd/scripts/rb_traffic2app.sh) | Setup -> App [here](https://github.com/olli991/mib-std2-pq-zr-toolbox/blob/master/cpu/onlineservices/1/default/tsd/etc/persistence/esd/scripts/rb_setup2app.sh) | Info -> App [here](https://github.com/olli991/mib-std2-pq-zr-toolbox/blob/master/cpu/onlineservices/1/default/tsd/etc/persistence/esd/scripts/rb_info2app.sh) | Setup-> Navigation [here](https://github.com/olli991/mib-std2-pq-zr-toolbox/blob/master/cpu/onlineservices/1/default/tsd/etc/persistence/esd/scripts/rb_setup2nav.sh)
-
-Q: I got "**Unknown file size detected**" error  
-A: Run `mibstd2_toolbox>tools>Dump support files to SD folder /dump/.../support`.  
-Zip `/dump/support` folder from SD and attach file into an issue [here](https://github.com/olli991/mib-std2-pq-zr-toolbox/issues/new?assignees=lprot&labels=&projects=&template=unknown-filesize-detected-while-patching.md&title=)
+The Toolbox uses the [MIT license](LICENSE). The [AAtoKombi adaptation](tools/aatokombi/) follows [MrGame11’s original project](https://github.com/MrGame11/mib-std2-AAtoKombi) under [CC BY-NC 4.0](tools/aatokombi/LICENSE.md).

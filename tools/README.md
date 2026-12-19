@@ -19,7 +19,5 @@
 | [common](common/README.md) | 共享固件路径和输出目录检查 |
 | [mcf](mcf/) | 提取和重新打包皮肤图片库 `images.mcf` |
 | [startup](startup/) | 解包和打包启动画面 `startup_x.boot` |
-| [gimp](gimp/mib2image.py) | 用支持 Python 2 的 GIMP 打开 `.mib` 启动动画 |
-| [shadow](shadow/generate_shadow.py) | 根据输入的密码在工作目录生成 `shadow` 文件 |
-
-皮肤和启动画面的命令见[中文使用指南](../README.zh-CN.md#皮肤和启动画面)。
+| [gimp](gimp/) | 用支持 Python 2 的 GIMP 打开 `.mib` 启动动画 |
+| [shadow](shadow/) | 根据输入的密码在工作目录生成 `shadow` 文件 |

@@ -63,9 +63,35 @@
 
 按 `time_ms` 对齐两个 CSV。它用的是车机时钟，GPS 校时可能让时间跳变。`flag=1` 表示本次回调有效，`0` 表示未知，`2` 表示无效。空白表示缺值，别当成 0。HMI 可能仍保留默认值。
 
-先对照 `wheelAngle` 和 `steeringAngle`。这版 HMI 会把前者按整数除以 15。转角在变、功率一直是 0 时，先查 `options.csv` 里的 `currentOutputPower`。如果 DSI 已经有功率或压力，页面仍是 0，再看 `limits.csv` 的上限，以及 `model.csv` 的 `maxPower`、`maxBoost` 和有效位。单靠这份日志无法判断 7N0 网关是否转发了某条报文。
-
 排查问题时可以提供 CSV、`environment.txt`、`status.txt` 和 `DONE` 或 `FAILED`。日志含时间、车速、转角、海拔和航向。`runHMI.before` 是自己的启动脚本备份，留在本地。
+
+## 车机运行图
+
+车机开机时，QNX 通过 `runHMI.sh` 启动 J9，加载中控界面（HMI）。平时看功率监视器不用进绿菜单。图里的两条虚线是记录器取数的位置。
+
+```mermaid
+flowchart TD
+    car["车辆控制器"] -->|车载总线| dsi["DSI 车辆服务"]
+    os["QNX 系统启动"] -->|runHMI.sh| hmi["HMI 人机界面"]
+    dsi -->|转角、功率| model["HMI 显示模型"]
+    hmi -->|加载| model
+    model --> screen["功率监视器"]
+    dsi -.->|dynamic.csv| log["SD 卡上的日志"]
+    model -.->|model.csv| log
+
+    classDef observe fill:#e0f2fe,stroke:#0369a1,color:#0c4a6e
+    class dsi,model,log observe
+```
+
+### 功率一直是 0 kW
+
+停车后轻转方向盘。`dynamic.csv` 里的 `wheelAngle` 和 `model.csv` 里的 `steeringAngle` 应该都能看到变化。这版 HMI 会将前者按整数除以 15。按 `time_ms` 对齐两份日志，再看同一时刻的功率。
+
+- `flag=1` 时，`currentOutputPower` 有变化，页面仍是 0。查 `model.csv` 的 `power`、`powerValid` 和 `maxPower`，再对照 `limits.csv` 的量程。压力异常时同样检查 `maxBoost` 和有效位。
+- 转角在变，`currentOutputPower` 始终是 0。查 `options.csv` 中这个字段的 `state` 和 `reason`。
+- 连 `flag=1` 的记录都没有。先看 `status.txt` 和 `DONE`，这次采样还判断不了功率。
+
+记录器读不到原始 CAN 帧。单凭这几份 CSV，无法判断网关有没有转发某条报文。
 
 ## 启动改动与恢复
 
